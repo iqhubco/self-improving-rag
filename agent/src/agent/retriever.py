@@ -1,49 +1,225 @@
 """Default retriever for LangGraph server backward compatibility.
 
-Uses the original OpenSearch kNN retriever with environment-based config
-(HOST, USERNAME, PASSWORD, INDEX). This preserves the existing ui/ chat
-interface behavior.
+Ports the proven hybrid search strategy from evaluate.py into the async
+LangGraph agent: BM25 + kNN with RRF fusion, HyDE passage generation,
+multi-query variant generation, and source deduplication.
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import os
 from typing import Any
 
 import aiohttp
 from langchain_core.documents import Document
 
+logger = logging.getLogger(__name__)
 
-async def _generate_embedding(input_text: str) -> list[float]:
-    """Generate an embedding vector via OpenAI text-embedding-3-large.
+
+async def _openai_post(
+    session: aiohttp.ClientSession,
+    endpoint: str,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Make an async POST request to the OpenAI API.
 
     Args:
-        input_text: Text to embed.
+        session: Active aiohttp session.
+        endpoint: API path (e.g. '/v1/embeddings').
+        payload: JSON request body.
+
+    Returns:
+        Parsed JSON response.
+    """
+    async with session.post(
+        f"https://api.openai.com{endpoint}",
+        headers={
+            "Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}",
+            "Content-Type": "application/json",
+        },
+        json=payload,
+        timeout=aiohttp.ClientTimeout(total=30),
+    ) as resp:
+        data: dict[str, Any] = await resp.json()
+        return data
+
+
+async def _generate_embedding(
+    session: aiohttp.ClientSession,
+    text: str,
+) -> list[float]:
+    """Generate embedding via OpenAI text-embedding-3-large (1024 dims).
+
+    Args:
+        session: Active aiohttp session.
+        text: Text to embed.
 
     Returns:
         Embedding vector as list of floats.
     """
-    async with aiohttp.ClientSession() as session:
-        async with session.post(
-            "https://api.openai.com/v1/embeddings",
-            headers={
-                "Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": "text-embedding-3-large",
-                "input": input_text,
-                "dimensions": 1024,
-            },
-            timeout=aiohttp.ClientTimeout(total=30),
-        ) as resp:
-            data = await resp.json()
-            embedding: list[float] = data["data"][0]["embedding"]
-            return embedding
+    data = await _openai_post(
+        session,
+        "/v1/embeddings",
+        {
+            "model": "text-embedding-3-large",
+            "input": text,
+            "dimensions": 1024,
+        },
+    )
+    embedding: list[float] = data["data"][0]["embedding"]
+    return embedding
+
+
+async def _generate_hyde_passage(
+    session: aiohttp.ClientSession,
+    question: str,
+) -> str:
+    """Generate a hypothetical passage that would answer the question.
+
+    Uses GPT-4o-mini to create a passage in the style of a Victorian bench
+    book, which is then embedded to provide an alternative search signal.
+
+    Args:
+        session: Active aiohttp session.
+        question: User's legal question.
+
+    Returns:
+        Generated passage text.
+    """
+    data = await _openai_post(
+        session,
+        "/v1/chat/completions",
+        {
+            "model": "gpt-4o-mini",
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a Victorian bench book passage generator. "
+                        "Given a legal question, write a short passage (2-3 sentences) "
+                        "that would appear in a judicial bench book and directly answer "
+                        "the question. Use formal legal language. Do not include the "
+                        "question itself."
+                    ),
+                },
+                {"role": "user", "content": question},
+            ],
+            "temperature": 0.0,
+            "max_tokens": 150,
+        },
+    )
+    content: str = data["choices"][0]["message"]["content"] or ""
+    return content
+
+
+async def _generate_query_variants(
+    session: aiohttp.ClientSession,
+    question: str,
+    n: int = 3,
+) -> list[str]:
+    """Generate alternative phrasings of a question using GPT-4o-mini.
+
+    Args:
+        session: Active aiohttp session.
+        question: Original user question.
+        n: Number of variants to generate.
+
+    Returns:
+        List of alternative query strings.
+    """
+    data = await _openai_post(
+        session,
+        "/v1/chat/completions",
+        {
+            "model": "gpt-4o-mini",
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        f"You are a legal search query reformulator. Given a question about "
+                        f"Victorian law, generate exactly {n} alternative search queries that "
+                        f"would help find the relevant passage in a judicial bench book. "
+                        f"Each variant should use different legal terminology or phrasing. "
+                        f"Return ONLY the queries, one per line, no numbering or bullets."
+                    ),
+                },
+                {"role": "user", "content": question},
+            ],
+            "temperature": 0.7,
+            "max_tokens": 200,
+        },
+    )
+    text: str = data["choices"][0]["message"]["content"] or ""
+    variants = [line.strip() for line in text.strip().split("\n") if line.strip()]
+    return variants[:n]
+
+
+def _multi_rrf_fuse(
+    result_lists: list[tuple[list[dict[str, Any]], float]],
+    k: int = 60,
+) -> list[dict[str, Any]]:
+    """Fuse multiple result lists using weighted Reciprocal Rank Fusion.
+
+    Args:
+        result_lists: Each tuple is (hits, weight) where hits are OpenSearch
+            response hits and weight controls the contribution.
+        k: RRF constant controlling rank sensitivity.
+
+    Returns:
+        Fused and sorted list of hits.
+    """
+    scores: dict[str, float] = {}
+    hit_map: dict[str, dict[str, Any]] = {}
+
+    for hits, weight in result_lists:
+        for rank, hit in enumerate(hits):
+            doc_id: str = hit["_id"]
+            scores[doc_id] = scores.get(doc_id, 0.0) + weight / (k + rank + 1)
+            if doc_id not in hit_map:
+                hit_map[doc_id] = hit
+
+    sorted_ids = sorted(scores, key=lambda d: scores[d], reverse=True)
+    return [hit_map[doc_id] for doc_id in sorted_ids]
+
+
+def _dedup_by_source(
+    fused: list[dict[str, Any]],
+    limit: int = 10,
+) -> list[dict[str, Any]]:
+    """Deduplicate hits by source metadata, keeping first occurrence.
+
+    Args:
+        fused: RRF-fused hits in rank order.
+        limit: Maximum number of deduplicated results.
+
+    Returns:
+        Deduplicated hits list.
+    """
+    seen: set[str] = set()
+    deduped: list[dict[str, Any]] = []
+    for hit in fused:
+        source: str = hit["_source"].get("metadata", {}).get("source", "")
+        if source and source in seen:
+            continue
+        if source:
+            seen.add(source)
+        deduped.append(hit)
+        if len(deduped) >= limit:
+            break
+    return deduped
 
 
 async def default_retrieve(state: Any) -> dict[str, Any]:
-    """Retrieve documents using the original kNN search against INDEX.
+    """Retrieve documents using hybrid BM25+kNN search with HyDE and multi-query.
+
+    Mirrors the proven search strategy from evaluate.py:
+    1. Generate query embedding + HyDE passage embedding + multi-query variant
+       embeddings (all in parallel where possible).
+    2. Run BM25 + kNN + HyDE kNN + variant kNN searches.
+    3. Fuse results with weighted RRF.
+    4. Deduplicate by source.
 
     Args:
         state: Graph state with messages.
@@ -61,7 +237,7 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
     else:
         query = str(message)
 
-    embedding = await _generate_embedding(query)
+    alias = os.environ["INDEX"]
 
     client = AsyncOpenSearch(
         hosts=[{"host": os.environ["HOST"], "port": 443}],
@@ -71,31 +247,105 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
     )
 
     try:
-        knn_query = {
-            "size": 10,
+        async with aiohttp.ClientSession() as session:
+            # Step 1: Generate all embeddings and LLM outputs in parallel.
+            query_emb_task = _generate_embedding(session, query)
+            hyde_passage_task = _generate_hyde_passage(session, query)
+            variants_task = _generate_query_variants(session, query)
+
+            query_embedding, hyde_passage, variants = await asyncio.gather(
+                query_emb_task,
+                hyde_passage_task,
+                variants_task,
+            )
+
+            # Generate HyDE and variant embeddings (variants in parallel).
+            hyde_emb_task = _generate_embedding(session, hyde_passage)
+            variant_emb_tasks = [_generate_embedding(session, v) for v in variants]
+            all_emb_results = await asyncio.gather(
+                hyde_emb_task,
+                *variant_emb_tasks,
+            )
+            hyde_embedding: list[float] = all_emb_results[0]
+            variant_embeddings: list[list[float]] = list(all_emb_results[1:])
+
+        # Step 2: Run all searches in parallel.
+        knn_body: dict[str, Any] = {
+            "size": 100,
+            "query": {"knn": {"embedding": {"vector": query_embedding, "k": 100}}},
+        }
+        bm25_body: dict[str, Any] = {
+            "size": 50,
             "query": {
-                "knn": {
-                    "embedding": {
-                        "vector": embedding,
-                        "k": 10,
-                    },
-                },
+                "multi_match": {
+                    "query": query,
+                    "fields": [
+                        "chunk^2.0",
+                        "metadata.title^3.0",
+                        "metadata.footnotes^0.5",
+                    ],
+                    "type": "best_fields",
+                }
             },
         }
+        hyde_knn_body: dict[str, Any] = {
+            "size": 100,
+            "query": {"knn": {"embedding": {"vector": hyde_embedding, "k": 100}}},
+        }
+        variant_bodies: list[dict[str, Any]] = [
+            {
+                "size": 100,
+                "query": {"knn": {"embedding": {"vector": v_emb, "k": 100}}},
+            }
+            for v_emb in variant_embeddings
+        ]
 
-        resp: dict[str, Any] = await client.search(
-            index=os.environ["INDEX"],
-            body=knn_query,
+        search_tasks = [
+            client.search(index=alias, body=knn_body),
+            client.search(index=alias, body=bm25_body),
+            client.search(index=alias, body=hyde_knn_body),
+        ]
+        search_tasks.extend(
+            client.search(index=alias, body=vb) for vb in variant_bodies
         )
 
+        search_results = await asyncio.gather(*search_tasks)
+
+        # Step 3: Fuse with weighted RRF.
+        knn_hits: list[dict[str, Any]] = search_results[0]["hits"]["hits"]
+        bm25_hits: list[dict[str, Any]] = search_results[1]["hits"]["hits"]
+        hyde_hits: list[dict[str, Any]] = search_results[2]["hits"]["hits"]
+
+        result_lists: list[tuple[list[dict[str, Any]], float]] = [
+            (knn_hits, 2.0),
+            (bm25_hits, 1.0),
+            (hyde_hits, 2.0),
+        ]
+        for i, v_emb in enumerate(variant_embeddings):
+            v_hits: list[dict[str, Any]] = search_results[3 + i]["hits"]["hits"]
+            result_lists.append((v_hits, 0.5))
+
+        fused = _multi_rrf_fuse(result_lists)
+
+        # Step 4: Deduplicate by source.
+        deduped = _dedup_by_source(fused, limit=10)
+
+        # Convert to LangChain Documents.
         docs: list[Document] = []
-        for hit in resp["hits"]["hits"]:
+        for hit in deduped:
             docs.append(
                 Document(
                     page_content=hit["_source"].get("chunk", ""),
                     metadata=hit["_source"].get("metadata", {}),
                 )
             )
+
+        logger.info(
+            "Hybrid retrieval: %d docs from %d search signals",
+            len(docs),
+            len(result_lists),
+        )
+
     finally:
         await client.close()
 
