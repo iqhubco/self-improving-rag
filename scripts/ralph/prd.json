@@ -866,7 +866,7 @@
     {
       "id": "story-auto-20260330-05",
       "title": "Query decomposition for multi-faceted legal questions",
-      "passes": false,
+      "passes": true,
       "priority": 1,
       "description": "Auto-generated from experiment ralph-story-auto-20260330-03-v4. Recall@5 is 68%. Some failures may involve complex multi-faceted questions where a single query embedding misses the relevant passage. Decompose complex questions into sub-queries, run each independently, and merge results. This complements the existing multi-query variant approach by focusing on structural decomposition rather than rephrasing.",
       "acceptanceCriteria": [
@@ -874,6 +874,32 @@
         "Decomposed sub-queries each contribute to RRF fusion",
         "Agent quality checks pass (mypy, ruff)",
         "Re-run Arize experiment and show Recall@5 improvement over 68% baseline"
+      ]
+    },
+    {
+      "id": "story-auto-20260330-06",
+      "title": "Passage window expansion with context overlap",
+      "passes": false,
+      "priority": 1,
+      "description": "Auto-generated from experiment ralph-story-auto-20260330-05-v4. Recall@5 is 71%. Near-miss failures suggest the relevant content may span chunk boundaries. After dedup selects the best passage per source, expand each result to include adjacent chunks from the same source, then re-embed and re-score to find the true best passage. This addresses the 400-char chunk splitting artifacts without changing chunk size.",
+      "acceptanceCriteria": [
+        "After dedup, expand top results by fetching adjacent chunks from same source in OpenSearch",
+        "Re-score expanded context to pick the single best passage per source",
+        "Agent quality checks pass (mypy, ruff)",
+        "Re-run Arize experiment and show Recall@5 improvement over 71% baseline"
+      ]
+    },
+    {
+      "id": "story-auto-20260330-07",
+      "title": "Two-stage retrieval: broad recall then precise reranking",
+      "passes": false,
+      "priority": 2,
+      "description": "Auto-generated from experiment ralph-story-auto-20260330-05-v4. Recall@5 is 71%. Current approach tries to do everything in one pass. Implement two-stage retrieval: first stage fetches 50+ candidates with relaxed dedup (allow 2-3 passages per source), second stage uses a more powerful reranker (GPT-4o instead of mini) on this larger set to precisely select the best 10.",
+      "acceptanceCriteria": [
+        "First stage: retrieve 50+ candidates with relaxed dedup (2-3 per source)",
+        "Second stage: GPT-4o reranking on the full candidate set",
+        "Agent quality checks pass (mypy, ruff)",
+        "Re-run Arize experiment and show Recall@5 improvement over 71% baseline"
       ]
     }
   ]
