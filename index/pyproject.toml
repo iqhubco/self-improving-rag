@@ -5,6 +5,9 @@ description = "Parameterized index pipeline for self-improving RAG"
 requires-python = ">=3.10"
 dependencies = [
     "llama-cloud>=0.6.0",
+    "langchain-text-splitters>=0.3.0",
+    "openai>=1.0.0",
+    "numpy>=1.26.0",
 ]
 
 [project.optional-dependencies]
@@ -48,5 +51,6 @@ plugins = []
 [dependency-groups]
 dev = [
     "mypy>=1.13.0",
+    "pytest>=8.0.0",
     "ruff>=0.8.2",
 ]
