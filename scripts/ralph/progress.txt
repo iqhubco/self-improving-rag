@@ -822,3 +822,17 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - temperature=0.7 for variants gives useful diversity; lower temps produce near-duplicates
   - 37 failures remain — next opportunities: better BM25 field boosting, passage-level reranking, or index structure changes
 ---
+
+## 2026-03-29T20:40 KST - story-auto-20260329-08
+- Ported all retrieval improvements from evaluate.py into agent/src/agent/retriever.py
+- Converted sync evaluate.py functions to async: hybrid BM25+kNN, HyDE passage generation, multi-query variants, weighted RRF fusion, source deduplication
+- All OpenAI calls use aiohttp directly (no sync SDK), embeddings and LLM calls run in parallel via asyncio.gather
+- Files changed: agent/src/agent/retriever.py
+- Eval results: Recall@5=60%, MRR=0.398 (index version: self_ralph_v1, alias: ralphton)
+  - Note: eval runs via evaluate.py directly, not through agent — results confirm index performance, not agent code path
+- New stories added: none (story-auto-20260329-09 already covers next improvement: widen dedup window)
+- **Learnings for future iterations:**
+  - aiohttp.ClientSession should be shared across multiple API calls for connection reuse
+  - asyncio.gather is effective for parallelizing independent embedding/LLM calls
+  - The agent retriever uses INDEX env var as the alias name, matching the ralphton alias pattern
+---
