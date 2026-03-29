@@ -40,19 +40,21 @@ def _rrf_fuse(
     knn_hits: list[dict[str, Any]],
     bm25_hits: list[dict[str, Any]],
     k: int = 60,
+    knn_weight: float = 1.5,
+    bm25_weight: float = 1.0,
 ) -> list[dict[str, Any]]:
-    """Fuse two result lists using Reciprocal Rank Fusion."""
+    """Fuse two result lists using weighted Reciprocal Rank Fusion."""
     scores: dict[str, float] = {}
     hit_map: dict[str, dict[str, Any]] = {}
 
     for rank, hit in enumerate(knn_hits):
         doc_id: str = hit["_id"]
-        scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank + 1)
+        scores[doc_id] = scores.get(doc_id, 0.0) + knn_weight / (k + rank + 1)
         hit_map[doc_id] = hit
 
     for rank, hit in enumerate(bm25_hits):
         doc_id = hit["_id"]
-        scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank + 1)
+        scores[doc_id] = scores.get(doc_id, 0.0) + bm25_weight / (k + rank + 1)
         if doc_id not in hit_map:
             hit_map[doc_id] = hit
 
@@ -65,11 +67,11 @@ def _hybrid_search(
 ) -> list[dict[str, Any]]:
     """Run hybrid BM25 + kNN search, fuse with RRF, deduplicate by source."""
     knn_body: dict[str, Any] = {
-        "size": 20,
-        "query": {"knn": {"embedding": {"vector": embedding, "k": 20}}},
+        "size": 50,
+        "query": {"knn": {"embedding": {"vector": embedding, "k": 50}}},
     }
     bm25_body: dict[str, Any] = {
-        "size": 20,
+        "size": 30,
         "query": {
             "multi_match": {
                 "query": query,
