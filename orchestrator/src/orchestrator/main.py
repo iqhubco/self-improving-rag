@@ -6,12 +6,18 @@ import json
 import uuid
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, File, Form, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from orchestrator.database import DB_DIR, engine, get_db
-from orchestrator.models import Base, Experiment
+from orchestrator.models import Base, Experiment, Iteration
+from orchestrator.schemas import (
+    ConfigChangeResponse,
+    ExperimentResponse,
+    IterationResponse,
+    MetricsResponse,
+)
 
 app = FastAPI(title="Self-Improving RAG Orchestrator", version="0.1.0")
 
@@ -86,3 +92,166 @@ async def create_experiment(
     db.commit()
 
     return {"id": experiment_id, "status": "pending"}
+
+
+def _format_duration(iteration: Iteration) -> str:
+    """Compute human-readable duration from started_at and completed_at."""
+    if iteration.completed_at and iteration.started_at:
+        delta = iteration.completed_at - iteration.started_at
+        total_seconds = int(delta.total_seconds())
+        minutes = total_seconds // 60
+        seconds = total_seconds % 60
+        return f"{minutes}m {seconds:02d}s"
+    return "—"
+
+
+def _build_config_diff(
+    current_config: dict[str, object],
+    previous_config: dict[str, object],
+) -> list[ConfigChangeResponse]:
+    """Compute config changes between two iterations."""
+    changes: list[ConfigChangeResponse] = []
+    for key in current_config:
+        cur_val = current_config.get(key)
+        prev_val = previous_config.get(key)
+        if cur_val != prev_val:
+            changes.append(
+                ConfigChangeResponse.model_validate(
+                    {
+                        "parameter": key,
+                        "oldValue": str(prev_val) if prev_val is not None else "",
+                        "newValue": str(cur_val) if cur_val is not None else "",
+                    }
+                )
+            )
+    return changes
+
+
+def _iteration_to_response(
+    iteration: Iteration,
+    previous: Iteration | None,
+) -> IterationResponse:
+    """Convert an Iteration ORM model to a response schema."""
+    index_config: dict[str, object] = (
+        json.loads(iteration.index_pipeline_config)
+        if iteration.index_pipeline_config
+        else {}
+    )
+    agent_config: dict[str, object] = (
+        json.loads(iteration.agent_config) if iteration.agent_config else {}
+    )
+    improvement_plan: dict[str, object] = (
+        json.loads(iteration.improvement_plan) if iteration.improvement_plan else {}
+    )
+
+    # Metrics from the first (and typically only) Metric record
+    metric = iteration.metrics[0] if iteration.metrics else None
+    metrics_resp = MetricsResponse.model_validate(
+        {
+            "hallucinationRate": metric.hallucination_rate or 0.0 if metric else 0.0,
+            "faithfulness": metric.faithfulness or 0.0 if metric else 0.0,
+            "recallAt1": metric.recall_at_1 or 0.0 if metric else 0.0,
+            "recallAt5": metric.recall_at_5 or 0.0 if metric else 0.0,
+            "answerRelevance": metric.answer_relevance or 0.0 if metric else 0.0,
+            "contextRelevance": metric.context_relevance or 0.0 if metric else 0.0,
+        }
+    )
+
+    # Config diff against previous iteration
+    prev_index: dict[str, object] = {}
+    prev_agent: dict[str, object] = {}
+    if previous:
+        prev_index = (
+            json.loads(previous.index_pipeline_config)
+            if previous.index_pipeline_config
+            else {}
+        )
+        prev_agent = json.loads(previous.agent_config) if previous.agent_config else {}
+    config_diff = _build_config_diff(index_config, prev_index) + _build_config_diff(
+        agent_config, prev_agent
+    )
+
+    summary = str(improvement_plan.get("summary", ""))
+    if not summary and iteration.iteration_number == 1:
+        summary = "Baseline run with default configuration"
+    elif not summary:
+        summary = f"Iteration {iteration.iteration_number}"
+
+    diagnosis = improvement_plan.get("diagnosis")
+
+    return IterationResponse.model_validate(
+        {
+            "number": iteration.iteration_number,
+            "summary": summary,
+            "diagnosis": str(diagnosis) if diagnosis else None,
+            "configDiff": [cd.model_dump(by_alias=True) for cd in config_diff],
+            "metrics": metrics_resp.model_dump(by_alias=True),
+            "duration": _format_duration(iteration),
+            "indexPipelineConfig": index_config,
+            "agentConfig": agent_config,
+        }
+    )
+
+
+def _experiment_to_response(experiment: Experiment) -> ExperimentResponse:
+    """Convert an Experiment ORM model to a response schema."""
+    # Sort iterations by number
+    sorted_iterations = sorted(experiment.iterations, key=lambda i: i.iteration_number)
+
+    iteration_responses: list[IterationResponse] = []
+    for idx, iteration in enumerate(sorted_iterations):
+        previous = sorted_iterations[idx - 1] if idx > 0 else None
+        iteration_responses.append(_iteration_to_response(iteration, previous))
+
+    current_iter = sorted_iterations[-1].iteration_number if sorted_iterations else 0
+
+    # Map DB status to dashboard status format
+    status_map: dict[str, str] = {
+        "pending": "Indexing",
+        "running": "Evaluating",
+        "indexing": "Indexing",
+        "evaluating": "Evaluating",
+        "improving": "Improving",
+        "completed": "Complete",
+        "stopped": "Stopped",
+        "error": "Stopped",
+    }
+    display_status = status_map.get(experiment.status, experiment.status)
+
+    return ExperimentResponse.model_validate(
+        {
+            "id": experiment.id,
+            "name": experiment.name,
+            "domain": experiment.domain_hint,
+            "status": display_status,
+            "currentIteration": current_iter,
+            "iterations": [ir.model_dump(by_alias=True) for ir in iteration_responses],
+            "createdAt": experiment.created_at.isoformat()
+            if experiment.created_at
+            else "",
+            "completedAt": (
+                experiment.completed_at.isoformat() if experiment.completed_at else None
+            ),
+        }
+    )
+
+
+@app.get("/experiments")
+def list_experiments(
+    db: Annotated[Session, Depends(get_db)],
+) -> list[ExperimentResponse]:
+    """Return all experiments with iterations and metrics."""
+    experiments = db.query(Experiment).order_by(Experiment.created_at.desc()).all()
+    return [_experiment_to_response(exp) for exp in experiments]
+
+
+@app.get("/experiments/{experiment_id}")
+def get_experiment(
+    experiment_id: str,
+    db: Annotated[Session, Depends(get_db)],
+) -> ExperimentResponse:
+    """Return a single experiment with full iteration and metric details."""
+    experiment = db.query(Experiment).filter(Experiment.id == experiment_id).first()
+    if not experiment:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+    return _experiment_to_response(experiment)
