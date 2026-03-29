@@ -558,3 +558,16 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - `_update_status` helper uses its own db session since the main session may be in a different state
   - Convergence checks the last N *consecutive pairs* of iterations, not absolute values
 ---
+
+## 2026-03-29 - US-031
+- Wired POST /experiments to start `run_experiment` as a FastAPI BackgroundTask after creating the experiment record
+- Created asyncio.Event per experiment and registered in `stop_events` dict before launching background task
+- Updated resume endpoint to also restart the background loop with a fresh stop event
+- Added `_update_status(experiment_id, "running")` at the start of `run_experiment` in loop.py
+- Files changed: `orchestrator/src/orchestrator/main.py`, `orchestrator/src/orchestrator/loop.py`
+- **Learnings for future iterations:**
+  - FastAPI `BackgroundTasks.add_task()` accepts async functions — `run_experiment` is async and runs directly in the event loop
+  - `BackgroundTasks` is injected as a parameter to the endpoint function, not via `Depends()`
+  - Stop events must be created before launching the background task to avoid race conditions
+  - Resume endpoint must also launch a new background task — just setting status to 'running' without restarting the loop does nothing
+---
