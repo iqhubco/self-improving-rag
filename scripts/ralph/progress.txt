@@ -1,0 +1,664 @@
+# Ralph Progress Log
+Started: Sun Mar 29 12:10:56 KST 2026
+---
+
+## Codebase Patterns
+- Dashboard uses Vite + React + TypeScript with Tailwind CSS v4 (@tailwindcss/vite plugin, `@import "tailwindcss"` in index.css)
+- Routing via react-router-dom with BrowserRouter, pages in `dashboard/src/pages/`, reusable components in `dashboard/src/components/`
+- State management: Zustand store in `dashboard/src/store/experimentStore.ts`, custom hooks in `dashboard/src/hooks/`
+- API base URL via `VITE_API_URL` env var; mock data fallback when API unreachable
+- Charts: Recharts
+- Orchestrator uses FastAPI + SQLAlchemy + SQLite at `orchestrator/`, source in `orchestrator/src/orchestrator/`
+- Orchestrator quality checks: `uv run mypy --strict src/orchestrator/` + `uv run ruff check src/orchestrator/` + `uv run ruff format --check src/orchestrator/` (run from `orchestrator/` directory)
+- SQLAlchemy models in `orchestrator/src/orchestrator/models.py` use `Mapped[]` typed columns with `DeclarativeBase`
+- Database path: `orchestrator/data/experiments.db`, tables created on FastAPI startup
+- Typecheck: run `npx tsc --noEmit` from `dashboard/` directory
+- FastAPI dependencies use `get_db` generator from `database.py` with `Depends(get_db)` and `Annotated[Session, Depends(get_db)]`
+- Experiment data files stored under `orchestrator/data/{experiment_id}/` (corpus/ subdirectory for corpus files)
+- Pydantic response schemas in `orchestrator/src/orchestrator/schemas.py` use camelCase aliases to match dashboard TypeScript types
+- DB status values map to dashboard display: pending→Indexing, running→Evaluating, completed→Complete, stopped→Stopped
+- Background task cancellation: `stop_events` dict in `main.py` maps experiment_id → asyncio.Event; loop checks `event.is_set()` to halt
+- Index pipeline package: `index/src/index_pipeline/`, quality checks same as orchestrator but run from `index/` directory
+- Index pipeline config: `IndexPipelineConfig` dataclass in `index/src/index_pipeline/config.py` — JSON-serializable via `to_dict()`/`from_dict()`
+- Corpus parsing: `ParsedDocument` in `index/src/index_pipeline/parser.py` — use `parse_corpus(dir)` for all files, `save_parsed`/`load_parsed` for JSON caching across iterations
+- LlamaParse: use `llama-cloud` SDK (not deprecated `llama-parse`), `LlamaCloud(api_key=...).parsing.parse(tier="fast", version="latest", upload_file=path)`
+- Splitter: `Chunk` dataclass in `index/src/index_pipeline/splitter.py` — `split(parsed_docs, config)` dispatches by `config.split_strategy` (fixed, recursive, semantic, heading-based)
+- Tests: `index/tests/test_splitter.py` — use `unittest.mock.patch` to mock OpenAI embeddings for semantic strategy tests
+- Dependencies: `langchain-text-splitters`, `openai`, `numpy` added to index pipeline for splitting
+- Enricher: `EnrichedChunk` in `index/src/index_pipeline/enricher.py` — `enrich(chunks, config)` applies title prefix + LLM enrichments (summary, keywords, hypothetical questions) via GPT-4o-mini
+- Embedder: `EmbeddedChunk` in `index/src/index_pipeline/embedder.py` — `embed(chunks, config)` generates embeddings via OpenAI, batched at 100, supports text-embedding-3-small/large
+- Loader: `load(chunks, index_name, alias_name, config)` in `index/src/index_pipeline/loader.py` — creates OpenSearch index, bulk loads, atomically swaps alias
+- OpenSearch connection: `HOST`, `USERNAME`, `PASSWORD` env vars, port 443, SSL enabled
+- Index naming: `{experiment_id}_iter_{n}` for indexes, `{experiment_id}_active` for aliases
+- `MODEL_DIMENSIONS` dict in `embedder.py` maps model name to vector dimensions — reused by loader for index mapping
+- Pipeline entry point: `run_pipeline(parsed_docs, config, index_name, alias_name)` in `index/src/index_pipeline/pipeline.py` — orchestrator calls this per iteration
+- Agent config: `AgentConfig` dataclass in `agent/src/agent/config.py` — same `to_dict()`/`from_dict()` pattern as `IndexPipelineConfig`
+- Agent prompts: `PROMPT_LIBRARY` dict in `agent/src/agent/prompts.py` — 6 keyed prompts with `{context}` and `{query}` placeholders
+- Agent quality checks: pre-existing mypy errors in graph.py/instrumentation.py — check new files individually
+- Agent nodes: `agent/src/agent/nodes/` directory — each node is a separate module with an async function matching `(state, config, ...) -> dict`
+- Retrieve node: `agent/src/agent/nodes/retrieve.py` — supports vector/keyword/hybrid search via `config.search_type`, queries alias not index directly
+- OpenSearch query patterns: kNN for vector, BM25 match for keyword, bool+should with boost weighting for hybrid
+- Agent node LLM calls: use `aiohttp` direct to OpenAI chat API (lightweight async, no langchain overhead); `_llm_call(system, user)` helper pattern
+- No-op agent nodes return empty dict `{}` — LangGraph merges without state changes; active nodes return `{"docs": ...}` or `{"messages": [...]}`
+- sentence-transformers CrossEncoder: synchronous `.predict()` — no await needed in async nodes
+- Generate node: `agent/src/agent/nodes/generate.py` — uses `BaseChatModel` type for multi-provider LLM support (ChatOpenAI, ChatAnthropic)
+- build_graph: `agent/src/agent/graph.py` — `build_graph(agent_config, alias_name, embedding_model)` returns `CompiledStateGraph` with dynamically assembled nodes
+- Default graph: preserved in `graph.py` as module-level `graph` variable for LangGraph server / ui/ compatibility
+- Default retriever: `agent/src/agent/retriever.py` — backward-compatible kNN retriever using env vars (HOST, USERNAME, PASSWORD, INDEX)
+- Graph node wrappers: extract `AgentConfig` from `config["configurable"]["agent_config"]` — callers must pass config via `{"configurable": {"agent_config": agent_config}}`
+- State includes `search_query` field: query_transform writes it, retrieve reads it (creates proxy state with HumanMessage if set)
+- Tests: mock `agent.instrumentation` with `sys.modules["agent.instrumentation"] = MagicMock()` before importing agent modules to avoid Arize env var requirements
+- Evaluation: `orchestrator/src/orchestrator/evaluation/runner.py` — `run_evaluation()` runs Arize AX experiment with task + 6 evaluators (2 recall code, 4 LLM-as-judge)
+- Arize SDK v8: `ArizeClient.experiments.run()` uses `dataset=` param (not `dataset_id=`), returns `(Experiment, DataFrame)`
+- Arize experiment DataFrame columns: `eval.{evaluator_fn_name}.score`, `eval.{evaluator_fn_name}.explanation` — use function name as prefix
+- LLM-as-judge: use `urllib.request` direct to OpenAI API for lightweight sync calls (no langchain/openai SDK dependency in orchestrator)
+- Arize `datasets.create()` requires `space=` (space ID/name from `ARIZE_SPACE_ID` env var) and `examples=` (list of dicts or DataFrame)
+- Experiment model has `dataset_id` column — set during creation via `upload_qa_dataset()` in `evaluation/dataset.py`
+- Improvement module: `orchestrator/src/orchestrator/improvement/` — `diagnoser.py` classifies failure modes via Claude Sonnet (Anthropic Messages API)
+- Anthropic API via `urllib.request`: POST to `https://api.anthropic.com/v1/messages`, `x-api-key` header, response in `data["content"][0]["text"]`
+- Prescriber: `prescribe(diagnosis, index_config, agent_config, history)` in `orchestrator/src/orchestrator/improvement/prescriber.py` — returns `ImprovementPlan` with max 3 `ConfigChange` objects
+- `apply_improvements(index_config, agent_config, plan)` returns `(new_index_dict, new_agent_dict)` — caller must `from_dict()` to get typed configs
+- Orchestrator loop: `run_experiment(experiment_id, stop_event)` in `orchestrator/src/orchestrator/loop.py` — async, uses `asyncio.to_thread()` for blocking calls, `SessionLocal()` for background DB access
+---
+
+## 2026-03-29 - US-001
+- Scaffolded dashboard/ with Vite + React + TypeScript template
+- Installed and configured Tailwind CSS v4 via @tailwindcss/vite plugin
+- Installed react-router-dom, zustand, recharts
+- Created route structure: / (Upload), /experiment/:id (ExperimentDashboard), /history (History)
+- All three routes render placeholder text
+- Files created: dashboard/ (full project), src/pages/Upload.tsx, ExperimentDashboard.tsx, History.tsx, App.tsx with router, vite.config.ts with Tailwind
+- **Learnings for future iterations:**
+  - Tailwind CSS v4 uses `@import "tailwindcss"` instead of directives, and `@tailwindcss/vite` plugin instead of PostCSS
+  - Vite scaffolds with boilerplate App.css and assets — clean these up when replacing content
+  - Typecheck passes with zero config since Vite template includes proper tsconfig
+---
+
+## 2026-03-29 - US-002
+- Built complete upload page with form at /
+- Drag-and-drop zones for corpus files (CSV/PDF) and Q&A pairs (CSV only)
+- Experiment name auto-converts to kebab-case on input
+- Domain hint dropdown (legal, medical, technical docs, general)
+- Q&A CSV parsed client-side to show row count
+- Max iterations number input (default 10)
+- Start Experiment button disabled until name + corpus + Q&A provided
+- Mock submit handler logs form data to console
+- Files changed: dashboard/src/pages/Upload.tsx
+- **Learnings for future iterations:**
+  - Tailwind CSS v4 with Vite works well — no issues with dynamic class names via template literals
+  - Use `useCallback` for file handlers passed to drag-and-drop zones to avoid re-renders
+  - `verbatimModuleSyntax` in tsconfig requires `type` keyword for type-only imports (e.g. `type DragEvent`)
+  - FileReader API for CSV parsing is straightforward — count lines minus header for row count
+---
+
+## 2026-03-29 - US-003
+- Built experiment dashboard page at /experiment/:id with status bar, tab navigation, and mock data
+- Status bar shows experiment name, iteration number, status badge (color-coded), and stop button
+- Three tabs (Metrics, Iterations, Config) with client-side switching — no page reload
+- Created mockData.ts with realistic experiment fixtures (4 iterations of improving metrics)
+- Files changed: dashboard/src/pages/ExperimentDashboard.tsx, dashboard/src/mockData.ts (new)
+- **Learnings for future iterations:**
+  - mockData.ts exports shared types (Experiment, Metrics, Iteration, etc.) that other components will import
+  - Status badge colors are mapped via a Record<ExperimentStatus, string> for easy maintenance
+  - Tab switching uses local state — no router needed since tabs are within a single page
+  - Mock data includes 4 iterations with progressively improving metrics to demo sparklines later
+---
+
+## 2026-03-29 - US-004
+- Built MetricsTab with 6 metric cards in 3x2 responsive grid using Recharts sparklines
+- Each card: metric name, current value (percentage), percent change from baseline with color-coded arrow, AreaChart sparkline
+- Hallucination Rate uses lowerIsBetter logic (green when decreasing)
+- Files created: dashboard/src/components/MetricCard.tsx, dashboard/src/components/MetricsTab.tsx
+- Files changed: dashboard/src/pages/ExperimentDashboard.tsx (import and render MetricsTab)
+- Verified in browser — all cards render correctly with proper colors and sparklines
+- **Learnings for future iterations:**
+  - Recharts ResponsiveContainer needs a parent with explicit height (used h-12 for sparklines)
+  - Recharts warns about -1 width/height in headless/small viewports — harmless rendering warning
+  - MetricCard is reusable — accepts metricKey, color, and lowerIsBetter props for any metric
+  - Components go in `dashboard/src/components/`, pages in `dashboard/src/pages/`
+---
+
+## 2026-03-29 - US-005
+- Built IterationsTab component with expandable accordion showing all iterations newest-first
+- Each collapsed row: circled iteration number, summary, Recall@5 + Hallucination metrics, duration
+- Expanded view: diagnosis (yellow label), config diff (green/red monospace), metric breakdown with before/after values
+- Iteration 1 labeled as baseline with no diagnosis or config diff
+- Only one iteration expanded at a time (accordion behavior)
+- Files created: dashboard/src/components/IterationsTab.tsx
+- Files changed: dashboard/src/pages/ExperimentDashboard.tsx (wired in IterationsTab)
+- Verified in browser — all iterations render, expand/collapse works, baseline displays correctly
+- **Learnings for future iterations:**
+  - Mock data iterations array can be sorted in-component with `[...iterations].sort()` to show newest first without mutating props
+  - `getPreviousIteration` helper finds the prior iteration for before/after metric display
+  - The IterationsTab follows same prop pattern as MetricsTab — receives `iterations: Iteration[]`
+---
+
+## 2026-03-29 - US-006
+- Built ConfigTab component with side-by-side JSON panels for Index Pipeline Config and Agent Config
+- Iteration dropdown (newest first) to select which iteration's config to view
+- Changed values highlighted in green compared to previous iteration
+- Baseline iteration (1) shows no highlights since there's no previous iteration
+- Files created: dashboard/src/components/ConfigTab.tsx
+- Files changed: dashboard/src/pages/ExperimentDashboard.tsx (wired in ConfigTab)
+- Verified in browser — green highlighting correctly shows query_rewrite and system_prompt changes in iteration 4
+- **Learnings for future iterations:**
+  - ConfigTab follows same prop pattern as MetricsTab and IterationsTab — receives `iterations: Iteration[]`
+  - JSON diff highlighting uses `JSON.stringify` comparison for deep equality of values
+  - The `indexPipelineConfig` and `agentConfig` fields on Iteration are `Record<string, unknown>` — flexible but requires runtime type checks for rendering
+---
+
+## 2026-03-29 - US-007
+- Built history page at /history with experiment list table
+- Table shows: name, domain, iteration count, Recall@5, Hallucination, Faithfulness, status badge, date
+- New Experiment button navigates to upload page (/)
+- Clicking a row navigates to /experiment/:id
+- Uses mockExperiments array (3 experiments) from mockData.ts
+- Files changed: dashboard/src/pages/History.tsx
+- Verified in browser — table renders correctly, row click navigates to experiment dashboard
+- **Learnings for future iterations:**
+  - `mockExperiments` array in mockData.ts has 3 experiments with varying statuses (Complete, Stopped) — reuse for any list views
+  - Final metrics are in the last element of the iterations array: `exp.iterations[exp.iterations.length - 1]?.metrics`
+  - `statusColors` Record is duplicated between ExperimentDashboard.tsx and History.tsx — could be extracted to a shared util if more pages need it
+  - History page follows same pattern as other pages: full-height bg-gray-50 with max-w-6xl centered content
+---
+
+## 2026-03-29 - US-008
+- Created Zustand store (`dashboard/src/store/experimentStore.ts`) with: currentExperiment, experiments list, loading, error states
+- Store actions: fetchExperiment, fetchExperiments, startExperiment (POST /experiments), stopExperiment (POST /experiments/{id}/stop)
+- API base URL configurable via `VITE_API_URL` environment variable
+- Created `useExperimentPolling(id)` hook that polls GET /experiments/{id} every 5 seconds, stops when status is Complete or Stopped
+- Created `useExperiments()` hook that fetches GET /experiments on mount
+- Updated ExperimentDashboard to use store + polling hook instead of mock data, with loading/empty states
+- Updated History page to use `useExperiments()` hook instead of `mockExperiments`, with error banner
+- Both pages fall back gracefully to mock data if API is unreachable
+- Stop button wired to `stopExperiment` store action
+- Files created: dashboard/src/store/experimentStore.ts, dashboard/src/hooks/useExperimentPolling.ts, dashboard/src/hooks/useExperiments.ts
+- Files changed: dashboard/src/pages/ExperimentDashboard.tsx, dashboard/src/pages/History.tsx
+- **Learnings for future iterations:**
+  - Store pattern: use `import.meta.env.VITE_API_URL` for API base URL — Vite exposes env vars prefixed with `VITE_`
+  - Zustand selectors: use `useExperimentStore((s) => s.field)` for granular re-renders instead of destructuring whole store
+  - Polling pattern: `useRef` for interval ID + two `useEffect`s (one for setup/cleanup, one for stop condition) works cleanly
+  - Mock data fallback in catch blocks ensures the dashboard works in development without a running API server
+  - `apiFetch` helper centralizes error handling — all API calls go through it
+---
+
+## 2026-03-29 - US-009
+- Scaffolded orchestrator/ with FastAPI + SQLAlchemy + SQLite
+- Created pyproject.toml with fastapi, sqlalchemy, python-multipart, uvicorn, pydantic dependencies
+- SQLAlchemy models: Experiment (id, name, status, domain_hint, corpus_path, max_iterations, qa_pairs, created_at, completed_at), Iteration (id, experiment_id FK, iteration_number, index_pipeline_config, agent_config, improvement_plan, started_at, completed_at), Metric (id, iteration_id FK, hallucination_rate, faithfulness, recall_at_1, recall_at_5, answer_relevance, context_relevance, raw_results)
+- database.py with SQLite engine at orchestrator/data/experiments.db and SessionLocal factory
+- main.py with FastAPI app, tables created on startup, /health endpoint
+- Files created: orchestrator/pyproject.toml, orchestrator/src/orchestrator/__init__.py, database.py, models.py, main.py
+- **Learnings for future iterations:**
+  - SQLAlchemy `Mapped[]` annotations with `mapped_column()` work well with mypy strict mode
+  - Use `DeclarativeBase` (not legacy `declarative_base()`) for modern SQLAlchemy 2.x ORM
+  - JSON columns stored as `Text` in SQLite — serialize/deserialize with json.dumps/json.loads
+  - `uuid4` stored as `String(36)` since SQLite has no native UUID type
+  - Ruff format requires line wrapping for long `mapped_column()` calls — run `ruff format` before committing
+---
+
+## 2026-03-29 - US-010
+- Added POST /experiments endpoint with multipart form upload (corpus files + Q&A CSV)
+- Added CORS middleware (allow all origins) for dashboard connectivity
+- Fixed get_db to be a proper FastAPI generator dependency (yield instead of return)
+- Endpoint creates data/{experiment_id}/corpus/ directory, saves uploaded files, parses Q&A CSV to JSON
+- Returns experiment ID and status ('pending')
+- Files changed: orchestrator/src/orchestrator/main.py, orchestrator/src/orchestrator/database.py
+- **Learnings for future iterations:**
+  - `get_db` must use `yield` (not `return`) for FastAPI `Depends()` to properly manage session lifecycle
+  - FastAPI `File(...)` default for list params triggers ruff B006 (mutable default) — suppress with `# noqa: B006`
+  - `DB_DIR` is exported from `database.py` and reused for experiment data directories under `orchestrator/data/`
+  - Q&A CSV is parsed with `csv.DictReader` into list[dict] and stored as JSON text in the experiments table
+  - Corpus files are saved to `data/{experiment_id}/corpus/`, Q&A file saved to `data/{experiment_id}/`
+---
+
+## 2026-03-29 - US-011
+- Added GET /experiments and GET /experiments/{id} endpoints to orchestrator
+- Created schemas.py with Pydantic response models (ExperimentResponse, IterationResponse, MetricsResponse, ConfigChangeResponse) using camelCase aliases to match dashboard TypeScript types
+- GET /experiments returns all experiments ordered by created_at desc with full iteration/metric data
+- GET /experiments/{id} returns single experiment with 404 for unknown IDs
+- Helper functions convert ORM models to response schemas: JSON fields parsed, config diffs computed, durations calculated, DB statuses mapped to dashboard display statuses
+- Files created: orchestrator/src/orchestrator/schemas.py
+- Files changed: orchestrator/src/orchestrator/main.py
+- **Learnings for future iterations:**
+  - Pydantic `Field(alias="camelCase")` + `model_config = {"populate_by_name": True}` enables both snake_case Python and camelCase JSON output
+  - Use `model_validate()` with alias keys and `model_dump(by_alias=True)` for consistent serialization
+  - DB status values (pending, running, completed, stopped) must be mapped to dashboard status values (Indexing, Evaluating, Complete, Stopped)
+  - Iteration improvement_plan JSON stores summary/diagnosis; config diff is computed by comparing current and previous iteration configs
+  - The `ExperimentListResponse` schema ended up identical to `ExperimentResponse` — dashboard expects full data even in list view
+---
+
+## 2026-03-29 - US-012
+- Added POST /experiments/{id}/stop and POST /experiments/{id}/resume endpoints
+- Stop endpoint: validates experiment is in a stoppable state (pending/running/indexing/evaluating/improving), signals asyncio.Event, sets status to 'stopped'
+- Resume endpoint: validates experiment is in 'stopped' state, resets asyncio.Event, sets status to 'running'
+- Both return 400 if experiment is not in a valid state for the operation, 404 if not found
+- Added `stop_events` dict registry in main.py for background task cancellation signaling
+- Files changed: orchestrator/src/orchestrator/main.py
+- **Learnings for future iterations:**
+  - `stop_events` dict in `main.py` maps experiment_id -> asyncio.Event; background loop (US-030) should check `event.is_set()` to halt
+  - Stoppable statuses: pending, running, indexing, evaluating, improving; resumable: stopped only
+  - Resume creates a fresh `asyncio.Event()` so the loop can start clean; US-031 should start the background task on resume too
+---
+
+## 2026-03-29 - US-013
+- Scaffolded index pipeline project under `index/src/index_pipeline/` with pyproject.toml
+- Created `IndexPipelineConfig` dataclass in `config.py` with all specified fields and defaults
+- `to_dict()` uses `dataclasses.asdict()`, `from_dict()` filters unknown keys via `__dataclass_fields__`
+- mypy strict + ruff check + ruff format all pass
+- Files created: index/pyproject.toml, index/src/index_pipeline/__init__.py, index/src/index_pipeline/config.py
+- **Learnings for future iterations:**
+  - The `index/` directory already had legacy scripts (index.py, evaluate.py, etc.) — new pipeline code goes in `index/src/index_pipeline/`
+  - Package uses same structure as orchestrator: `src/index_pipeline/` with setuptools package-dir mapping
+  - Quality checks for index pipeline: `uv run mypy --strict src/index_pipeline/` + `uv run ruff check src/index_pipeline/` + `uv run ruff format --check src/index_pipeline/` (run from `index/` directory)
+  - `from __future__ import annotations` needed for `list[str]` type hints in dataclass defaults with older Python versions
+---
+
+## 2026-03-29 - US-014
+- Implemented corpus parser for CSV and PDF files using LlamaParse (llama-cloud SDK)
+- ParsedDocument dataclass with id, title, text, metadata fields — JSON-serializable via to_dict/from_dict
+- CSV parser reads id, title, text, footnotes columns (matching legal-rag-bench-corpus.csv format)
+- PDF parser calls LlamaParse API, splits resulting markdown into sections by headings
+- parse_corpus(dir) finds all CSV/PDF files and parses them; save_parsed/load_parsed for JSON caching
+- Files created: index/src/index_pipeline/parser.py
+- Files changed: index/pyproject.toml (added llama-cloud dependency)
+- **Learnings for future iterations:**
+  - `llama-parse` package is deprecated — use `llama-cloud` SDK instead (LlamaCloud client with `.parsing.parse()`)
+  - LlamaParse `.parse()` requires `tier` ("fast", "cost_effective", "agentic") and `version` ("latest") params
+  - ParsedDocument stored to `data/{experiment_id}/parsed/parsed_documents.json` for reuse across iterations
+  - The llama-cloud SDK has proper type stubs — no `type: ignore` needed for imports
+  - mypy strict passes without any ignore comments for the llama-cloud imports
+---
+
+## 2026-03-29 - US-015
+- Implemented parameterized splitter with 4 strategies: fixed, recursive, semantic, heading-based
+- `Chunk` dataclass with text and metadata (source, page, section, position)
+- Fixed: uses LangChain `CharacterTextSplitter` with empty separator for character-count splitting
+- Recursive: uses LangChain `RecursiveCharacterTextSplitter` for smart separator-based splitting
+- Semantic: splits into sentences, embeds via OpenAI, finds breakpoints where cosine similarity drops below 25th percentile
+- Heading-based: splits on markdown headings (#), falls back to recursive splitting for oversized sections
+- 15 unit tests covering all strategies, edge cases, and error handling
+- Files created: index/src/index_pipeline/splitter.py, index/tests/__init__.py, index/tests/test_splitter.py
+- Files changed: index/pyproject.toml (added langchain-text-splitters, openai, numpy, pytest)
+- **Learnings for future iterations:**
+  - `CharacterTextSplitter(separator="")` gives fixed-character splitting; `RecursiveCharacterTextSplitter` uses `["\n\n", "\n", " ", ""]` hierarchy
+  - Semantic splitting needs OpenAI API — mock `_embed_sentences` in tests to avoid API calls
+  - `np.percentile` returns `np.floating` — cast to `float()` for mypy strict compatibility
+  - ruff format needs to run after writing code — it wraps long lines and adjusts spacing
+  - Tests go in `index/tests/` — pytest discovers them automatically with `uv run pytest tests/ -v`
+---
+
+## 2026-03-29 - US-016
+- Implemented enricher with LLM-powered enrichments using GPT-4o-mini
+- `EnrichedChunk` dataclass extends `Chunk` concept with optional summary, keywords, hypothetical_questions
+- `enrich(chunks, config)` applies enrichments based on `IndexPipelineConfig` flags
+- `add_title_prefix`: prepends section/source name to chunk text
+- `add_summary`: one-sentence summary via LLM
+- `add_keywords`: 3-5 keywords via LLM
+- `add_hypothetical_questions`: 2-3 HyDE-style questions via LLM
+- OpenAI client created lazily only when LLM enrichments are needed
+- Files created: index/src/index_pipeline/enricher.py
+- **Learnings for future iterations:**
+  - `EnrichedChunk` is a standalone dataclass (not subclass of `Chunk`) — copies text+metadata fields since dataclass inheritance with defaults is tricky
+  - LLM calls use `temperature=0.0` and low `max_tokens` to keep enrichments concise and deterministic
+  - Title prefix uses `section` metadata first, falls back to `source` — matches how splitter stores provenance
+  - Progress logging every 50 chunks helps track enrichment of large corpora
+---
+
+## 2026-03-29 - US-017
+- Implemented embedder with configurable model selection and field concatenation
+- `EmbeddedChunk` dataclass with embedding vector field, copies all EnrichedChunk fields
+- Supports `text-embedding-3-small` (1536 dims) and `text-embedding-3-large` (3072 dims) via OpenAI API
+- `embed_fields` config controls which fields to concatenate: text, summary, hypothetical_questions
+- Batches API calls at 100 chunks per request for efficiency
+- Validates embedding model against supported models, raises ValueError for unsupported
+- Files created: index/src/index_pipeline/embedder.py
+- **Learnings for future iterations:**
+  - `EmbeddedChunk` is a standalone dataclass (like `EnrichedChunk`) — copies fields rather than inheriting to avoid dataclass default ordering issues
+  - `_build_embed_text` concatenates selected fields with newlines; skips None/empty enrichment fields gracefully
+  - OpenAI embeddings API returns `response.data[i].embedding` as `list[float]` — already in correct format
+  - `MODEL_DIMENSIONS` dict maps model name to dimensions — useful for OpenSearch index mapping in US-018
+---
+
+## 2026-03-29 - US-018
+- Implemented OpenSearch loader with index creation, bulk loading, and atomic alias swapping
+- `load(chunks, index_name, alias_name, config)` creates index with kNN mapping, bulk loads embedded chunks, swaps alias atomically
+- Index mapping: text (text+keyword), embedding (knn_vector with configurable space_type), metadata (nested), enrichments (object)
+- Bulk load uses `refresh="wait_for"` to ensure data is searchable immediately after load
+- Alias swap removes alias from all old indexes and adds to new index in a single `update_aliases` call
+- Similarity metrics mapped: cosine→cosinesimil, l2→l2, dot_product→innerproduct
+- Files created: index/src/index_pipeline/loader.py
+- Files changed: index/pyproject.toml (added opensearch-py dependency)
+- **Learnings for future iterations:**
+  - `opensearch-py` v3.x uses sync `OpenSearch` client (not `AsyncOpenSearch` which is in the agent's existing code) — loader uses sync since pipeline runs sequentially
+  - OpenSearch kNN mapping requires `"index": {"knn": True}` in settings and `method` block with engine (nmslib) in the vector field mapping
+  - `client.indices.exists_alias(name=...)` returns bool — use before `get_alias` to avoid 404 errors on first iteration
+  - `update_aliases` accepts `body={"actions": [...]}` for atomic multi-step alias operations
+  - `MODEL_DIMENSIONS` imported from `embedder.py` to determine vector dimensions for index mapping — keeps dimension info DRY
+---
+
+## 2026-03-29 - US-019
+- Created `run_pipeline` entry point in `index/src/index_pipeline/pipeline.py`
+- Wires split -> enrich -> embed -> load in sequence with logging at each stage
+- Accepts `parsed_docs`, `config`, `index_name`, and `alias_name` parameters
+- Exported `run_pipeline` from package `__init__.py`
+- Files created: index/src/index_pipeline/pipeline.py
+- Files changed: index/src/index_pipeline/__init__.py
+- **Learnings for future iterations:**
+  - The pipeline takes `alias_name` in addition to `index_name` because `load()` handles alias swapping
+  - `run_pipeline` takes pre-parsed docs (not raw files) — the orchestrator should call `parse_corpus` + `save_parsed`/`load_parsed` separately since parsing only happens once per experiment
+  - All four stages use `IndexPipelineConfig` — the config object is the single source of truth for pipeline behavior
+---
+
+## 2026-03-29 - US-020
+- Added `AgentConfig` dataclass in `agent/src/agent/config.py` with 15 configurable fields (query transforms, retrieval, reranking, generation, self-check)
+- Added `PROMPT_LIBRARY` in `agent/src/agent/prompts.py` with 6 keyed prompts: default, citation_focused, concise, legal_specialist, step_by_step, strict_context_only
+- Both use `to_dict()`/`from_dict()` pattern matching `IndexPipelineConfig` for JSON serialization
+- Files created: agent/src/agent/config.py, agent/src/agent/prompts.py
+- **Learnings for future iterations:**
+  - Agent quality checks: `make lint` in agent/ runs ruff + mypy strict, but pre-existing graph.py has mypy errors — check only new files with `python -m mypy --strict src/agent/config.py` to isolate
+  - `AgentConfig.from_dict()` uses `dict[str, Any]` (not `dict[str, object]`) to avoid mypy `**kwargs` type mismatch with dataclass constructor
+  - Agent config and index config follow identical patterns: dataclass + `to_dict()`/`from_dict()` with unknown-key filtering
+  - Prompt templates use `{context}` and `{query}` placeholders — future generate node should format these
+  - Available LLM models span OpenAI (gpt-4o-mini, gpt-4o, gpt-5.4-mini, gpt-5.4) and Anthropic (claude-sonnet-4-6, claude-haiku-4-5)
+---
+
+## 2026-03-29 - US-021
+- Implemented retrieve node with vector, keyword, and hybrid search support
+- `retrieve(state, config, alias_name, embedding_model)` queries OpenSearch alias with configurable search type
+- Vector search: kNN query on embedding field
+- Keyword search: BM25 match on text field
+- Hybrid search: bool query with should clauses, boost weighting via `hybrid_alpha` config
+- Parses hits into LangChain `Document` objects with metadata and `_score`
+- Uses `AsyncOpenSearch` with proper connection cleanup via try/finally
+- Files created: agent/src/agent/nodes/__init__.py, agent/src/agent/nodes/retrieve.py
+- **Learnings for future iterations:**
+  - Agent nodes go in `agent/src/agent/nodes/` — each is a module with an async function
+  - Retrieve node needs `embedding_model` param to match index pipeline's model — default is `text-embedding-3-small` matching `IndexPipelineConfig` default
+  - OpenSearch hybrid search uses `bool.should` with kNN + match clauses; boost ratio controls relative weighting
+  - `AsyncOpenSearch` requires explicit `await client.close()` — wrap in try/finally
+  - Pre-existing mypy errors in graph.py mean you must check new files individually, not the whole package
+  - `_extract_query` duplicated from graph.py — could be shared util in future, but keeping nodes self-contained for now
+---
+
+## 2026-03-29 - US-022
+- Implemented query transform node with rewrite, decompose, and HyDE support
+- `query_transform(state, config)` applies optional transformations based on AgentConfig flags
+- `query_rewrite`: rewrites query via LLM for better retrieval keywords
+- `query_decompose`: breaks complex query into 2-4 sub-queries, combines with main query
+- `hyde`: generates hypothetical document passage to use as search query
+- All transformations skipped (pass-through) when all flags are False
+- Returns `{"search_query": ...}` for state update
+- Uses `aiohttp` direct OpenAI chat API calls (same pattern as retrieve node's embedding calls)
+- Files created: agent/src/agent/nodes/query_transform.py
+- **Learnings for future iterations:**
+  - LLM calls in agent nodes use `aiohttp` direct to OpenAI API (not langchain) for lightweight async calls
+  - `_extract_query` is duplicated across nodes — each node is self-contained
+  - Query decompose joins sub-queries with spaces for a single combined search string
+  - HyDE replaces the search query entirely with the hypothetical document (used for embedding-based retrieval)
+  - `json.loads` parses the decomposed sub-queries from LLM response — prompt must request JSON array format
+---
+
+## 2026-03-29 - US-023
+- Implemented rerank node using sentence-transformers CrossEncoder for document reranking
+- Implemented self-check node that verifies answer claims against context via LLM, regenerates with stricter prompt if unsupported claims found
+- Both nodes are no-ops when their config flags (use_reranker, self_check) are False — return empty dict for no state changes
+- Rerank: loads cross-encoder model from config.reranker_model, scores query-document pairs, returns top reranker_top_k
+- Self-check: sends context + answer to verification LLM, parses JSON response, regenerates if claims unsupported
+- Added sentence-transformers>=3.0.0 to agent dependencies
+- Files created: agent/src/agent/nodes/rerank.py, agent/src/agent/nodes/self_check.py
+- Files changed: agent/pyproject.toml
+- **Learnings for future iterations:**
+  - CrossEncoder from sentence-transformers does synchronous prediction — use in async node via direct call (no await needed for predict)
+  - No-op nodes return empty dict `{}` — LangGraph merges empty dict into state without changes
+  - `AIMessage.content` can be `str | list` in langchain — always use `str(msg.content)` for mypy strict compatibility
+  - Self-check extracts query by searching for human message type (not last message, which is the AI answer)
+  - Pre-existing mypy errors in graph.py and instrumentation.py are expected — check new files individually
+---
+
+## 2026-03-29 - US-024
+- Implemented generate node with configurable LLM provider (OpenAI and Anthropic)
+- `generate(state, config)` selects ChatOpenAI or ChatAnthropic based on `config.llm_model`
+- Formats prompt from `PROMPT_LIBRARY[config.system_prompt]` with `{context}` and `{query}` placeholders
+- Truncates context to `config.max_context_tokens` using ~4 chars/token heuristic
+- Extracts user query from human message in state (not last message, which could be AI)
+- Added `langchain-anthropic>=0.3.0` to agent dependencies
+- Files created: agent/src/agent/nodes/generate.py
+- Files changed: agent/pyproject.toml, agent/uv.lock
+- **Learnings for future iterations:**
+  - Use `BaseChatModel` type annotation to hold either ChatOpenAI or ChatAnthropic — avoids mypy assignment errors
+  - ChatAnthropic constructor needs `# type: ignore[call-arg]` since its type stubs differ from ChatOpenAI
+  - Generate node uses lazy imports for LLM providers — only loads the needed SDK at runtime
+  - `_extract_query` searches for human message by type (not just last message) since generate runs after retrieve/rerank which don't add messages
+---
+
+## 2026-03-29 - US-025
+- Rewrote `agent/src/agent/graph.py` with `build_graph(agent_config, alias_name, embedding_model)` function
+- `build_graph` dynamically assembles StateGraph: always includes retrieve + generate; conditionally adds query_transform (before retrieve), rerank (between retrieve and generate), self_check (after generate)
+- Node wrappers extract `AgentConfig` from LangGraph's `RunnableConfig["configurable"]["agent_config"]` and delegate to the actual node functions
+- State dataclass now includes `search_query` field for query_transform → retrieve communication
+- Retrieve wrapper creates proxy state with `HumanMessage(content=search_query)` when `search_query` is set, so retrieve node's `_extract_query` works without modification
+- Default graph preserved as module-level `graph` variable using original kNN retrieve + GPT-4o-mini generate pattern
+- Created `agent/src/agent/retriever.py` for backward-compatible default retriever (env-based config)
+- 8 unit tests in `agent/tests/unit_tests/test_build_graph.py` covering all node combinations
+- Files created: agent/src/agent/retriever.py, agent/tests/unit_tests/test_build_graph.py
+- Files changed: agent/src/agent/graph.py
+- **Learnings for future iterations:**
+  - LangGraph node wrappers should use `RunnableConfig` type (not `Any`) for the config parameter to avoid UserWarnings
+  - `CompiledStateGraph` is generic but type params not always required — use `# type: ignore[type-arg]` for mypy strict
+  - `functools.partial` works for binding extra params (alias_name, embedding_model) to node functions while preserving (state, config) signature
+  - Mock `agent.instrumentation` module with `sys.modules` before importing agent packages in tests — avoids Arize env var requirements
+  - `message.content` in AnyMessage is `str | list[...]` — use `str(message.content)` for mypy strict compatibility
+---
+
+## 2026-03-29 - US-026
+- Implemented evaluation runner using Arize AX experiments
+- Created `orchestrator/src/orchestrator/evaluation/` package with `__init__.py` and `runner.py`
+- `run_evaluation(agent_config, alias_name, experiment_name, dataset_id, iteration_number)` → `(Metrics, list[FailureCase])`
+- Task function: `_make_task()` creates closure that invokes `build_graph()` → `ainvoke()` → serializes LangChain objects to dicts
+- 6 evaluators: `recall_at_1_evaluator`, `recall_at_5_evaluator`, `hallucination_evaluator`, `faithfulness_evaluator`, `answer_relevance_evaluator`, `context_relevance_evaluator`
+- Code evaluators check `output["docs"][n]["metadata"]["source"]` against `dataset_row["relevant_passage_id"]`
+- LLM-as-judge evaluators use GPT-4o via direct urllib HTTP calls (no SDK dependency)
+- All evaluators handle missing `docs` key defensively (return score=0 or score=1 for hallucination)
+- `extract_metrics(experiment_df)` aggregates scores from `eval.{fn_name}.score` columns
+- `_extract_failures(experiment_df)` collects cases where any evaluator scored < 0.5
+- `Metrics` and `FailureCase` dataclasses for structured return values
+- Added `arize>=8.0.0` and `pandas>=2.0.0` to orchestrator dependencies
+- Files created: `orchestrator/src/orchestrator/evaluation/__init__.py`, `orchestrator/src/orchestrator/evaluation/runner.py`
+- Files changed: `orchestrator/pyproject.toml`
+- **Learnings for future iterations:**
+  - Arize SDK v8 `experiments.run()` uses `dataset=` not `dataset_id=` — the param is the dataset ID string but named `dataset`
+  - Agent graph `.ainvoke()` returns State dataclass with `.messages` and `.docs` attrs — serialize to dicts before passing to evaluators
+  - For sync-from-async in Arize tasks (which run in sync context), use `concurrent.futures.ThreadPoolExecutor` + `asyncio.run()` when event loop is already running
+  - `ArizeClient(request_verify=False)` needed for macOS SSL compatibility
+  - Experiment DataFrame columns follow pattern `eval.{function_name}.score` where function_name is the Python function name
+---
+
+## 2026-03-29 - US-026b
+- Added `dataset_id` column (nullable String) to Experiment model in `models.py`
+- Created `orchestrator/src/orchestrator/evaluation/dataset.py` with `upload_qa_dataset()` function
+- Updated `POST /experiments` in `main.py` to upload Q&A pairs as Arize dataset and store `dataset_id`
+- Uses `ArizeClient.datasets.create(name=..., space=..., examples=...)` with list of dicts (not DataFrame)
+- Dataset name format: `{experiment_name}-qa-dataset`
+- Graceful failure: if Arize upload fails, experiment still created with `dataset_id=None`
+- Files created: `orchestrator/src/orchestrator/evaluation/dataset.py`
+- Files changed: `orchestrator/src/orchestrator/models.py`, `orchestrator/src/orchestrator/main.py`
+- **Learnings for future iterations:**
+  - Arize SDK v8 `datasets.create()` requires `space` param (space ID or name) — use `ARIZE_SPACE_ID` env var
+  - `datasets.create()` uses `examples=` param (list of dicts or DataFrame), not `data=`
+  - No pandas import needed — can pass plain list of dicts as examples
+  - mypy strict mode doesn't require pandas-stubs when you avoid importing pandas directly
+---
+
+## 2026-03-29 - US-027
+- Extracted evaluators into dedicated `orchestrator/src/orchestrator/evaluation/evaluators.py` module
+- Extracted metrics into dedicated `orchestrator/src/orchestrator/evaluation/metrics.py` module
+- `evaluators.py`: 6 evaluator functions (recall_at_1, recall_at_5, hallucination, faithfulness, answer_relevance, context_relevance) + helpers (_extract_answer, _extract_context, _llm_judge) + ALL_EVALUATORS list
+- `metrics.py`: Metrics dataclass with to_dict(), EVALUATOR_COLUMN_MAP, extract_metrics(experiment_df) function
+- Updated `runner.py` to import from new modules (FailureCase, _extract_failures, _make_task, run_evaluation remain in runner)
+- All evaluators handle missing 'docs' key defensively (score=0 or score=1 for hallucination)
+- Files created: `orchestrator/src/orchestrator/evaluation/evaluators.py`, `orchestrator/src/orchestrator/evaluation/metrics.py`
+- Files changed: `orchestrator/src/orchestrator/evaluation/runner.py`
+- **Learnings for future iterations:**
+  - Evaluators module exports ALL_EVALUATORS list — runner imports it for experiments.run(evaluators=...)
+  - EVALUATOR_COLUMN_MAP in metrics.py maps function names to Metrics field names — keeps column naming convention centralized
+  - runner.py imports _extract_answer from evaluators (used by _extract_failures) — keep helper visibility in mind when splitting modules
+---
+
+## 2026-03-29 - US-028
+- Implemented improvement diagnoser in `orchestrator/src/orchestrator/improvement/diagnoser.py`
+- `FailureMode` enum with 6 values: retrieval_miss, ranking_miss, chunking_problem, generation_error, query_mismatch, mixed
+- `Diagnosis` dataclass with failure_mode, evidence, confidence + to_dict/from_dict serialization
+- `diagnose(index_config, agent_config, metrics, failures, history, iteration_number)` sends structured prompt to Claude Sonnet via Anthropic Messages API
+- Prompt includes diagnosis-to-action mapping table as guidance for the LLM
+- Uses `urllib.request` direct to Anthropic API (same lightweight pattern as evaluators' LLM judge calls)
+- Graceful fallback: returns `FailureMode.MIXED` with confidence 0.0 if LLM call fails
+- Helper functions: `_format_failures()` (up to 5 sample cases), `_format_history()` (prior iterations)
+- Files created: `orchestrator/src/orchestrator/improvement/__init__.py`, `orchestrator/src/orchestrator/improvement/diagnoser.py`
+- **Learnings for future iterations:**
+  - Anthropic Messages API: POST to `https://api.anthropic.com/v1/messages` with `x-api-key` header, `anthropic-version: 2023-06-01`, model `claude-sonnet-4-6-20250514`
+  - Response format: `data["content"][0]["text"]` (not `choices[0].message.content` like OpenAI)
+  - Claude doesn't have native JSON mode — strip markdown code fences from response before parsing
+  - `urllib.request` pattern works for both OpenAI and Anthropic APIs — keeps orchestrator dependency-light
+  - Improvement module lives at `orchestrator/src/orchestrator/improvement/` — parallel to `evaluation/`
+---
+
+## 2026-03-29 - US-029
+- Implemented improvement prescriber in `orchestrator/src/orchestrator/improvement/prescriber.py`
+- `ConfigChange` dataclass with target, parameter, old_value, new_value, rationale + to_dict/from_dict
+- `ImprovementPlan` dataclass with list of ConfigChange (max 3) + summary + to_dict/from_dict
+- `prescribe(diagnosis, current_index_config, current_agent_config, history)` sends structured prompt to Claude Sonnet
+- `apply_improvements(index_config, agent_config, plan)` applies changes to produce new config dicts
+- `_find_beneficial_changes(history)` scans iteration history to identify (target, parameter) pairs that showed metric gains — prevents rollback
+- Enforces max 3 changes per iteration, validates old_value against current config
+- Prompt includes full valid parameter reference and diagnosis-to-action mapping table
+- Graceful fallback: returns empty plan if LLM call fails
+- Files created: `orchestrator/src/orchestrator/improvement/prescriber.py`
+- **Learnings for future iterations:**
+  - `_call_claude` helper is duplicated between diagnoser.py and prescriber.py — could be extracted to shared util, but keeping modules self-contained for now
+  - `_find_beneficial_changes` compares consecutive iterations' metrics to identify which changes helped — uses sorted history by iteration_number
+  - Hallucination rate is inverted (lower is better) — special-cased in beneficial change detection
+  - `apply_improvements` returns plain dicts, not config dataclass instances — caller should use `from_dict()` to reconstruct typed configs
+  - Prescriber reuses same Anthropic API pattern as diagnoser: urllib.request + JSON response + code fence stripping
+---
+
+## 2026-03-29 - US-030
+- Implemented orchestrator loop in `orchestrator/src/orchestrator/loop.py` with `run_experiment(experiment_id, stop_event)` async function
+- Loop coordinates: parse corpus (once, cached) -> for each iteration: run_pipeline -> run_evaluation -> save metrics -> check convergence -> diagnose -> prescribe -> apply improvements
+- Convergence detection: < 2% improvement across ALL 6 metrics for 2 consecutive iterations
+- Updates experiment status at each phase (indexing/evaluating/improving)
+- Handles stop signal via `asyncio.Event.is_set()`, max_iterations limit, and resume from last iteration
+- Uses `asyncio.to_thread()` to run blocking operations (pipeline, evaluation, diagnosis, prescription) without blocking the event loop
+- Saves improvement plan + diagnosis to iteration record as JSON
+- Files created: `orchestrator/src/orchestrator/loop.py`
+- **Learnings for future iterations:**
+  - ruff auto-format can move `type: ignore` comments away from the `from` line in multi-line imports — put `type: ignore` on the `from` line, not individual import names
+  - `SessionLocal()` must be used directly in background tasks (not FastAPI's `Depends(get_db)` which is request-scoped)
+  - Index pipeline and agent packages need `sys.path` manipulation to be importable from orchestrator — deferred imports inside the function
+  - `_update_status` helper uses its own db session since the main session may be in a different state
+  - Convergence checks the last N *consecutive pairs* of iterations, not absolute values
+---
+
+## 2026-03-29 - US-031
+- Wired POST /experiments to start `run_experiment` as a FastAPI BackgroundTask after creating the experiment record
+- Created asyncio.Event per experiment and registered in `stop_events` dict before launching background task
+- Updated resume endpoint to also restart the background loop with a fresh stop event
+- Added `_update_status(experiment_id, "running")` at the start of `run_experiment` in loop.py
+- Files changed: `orchestrator/src/orchestrator/main.py`, `orchestrator/src/orchestrator/loop.py`
+- **Learnings for future iterations:**
+  - FastAPI `BackgroundTasks.add_task()` accepts async functions — `run_experiment` is async and runs directly in the event loop
+  - `BackgroundTasks` is injected as a parameter to the endpoint function, not via `Depends()`
+  - Stop events must be created before launching the background task to avoid race conditions
+  - Resume endpoint must also launch a new background task — just setting status to 'running' without restarting the loop does nothing
+---
+
+## 2026-03-29 - US-032
+- Connected dashboard to orchestrator API — removed mock data fallback
+- Upload page: wired `handleSubmit` to `store.startExperiment()` with FormData, redirects to `/experiment/:id` on success
+- Upload page: shows loading state on button ("Starting...") and error banner on failure
+- Experiment dashboard: shows error state when API unreachable instead of "Experiment not found"
+- History page: error banner color changed from yellow to red for consistency
+- Store: `fetchExperiment` and `fetchExperiments` no longer fall back to mock data — return null/empty + error message
+- Files changed: `dashboard/src/pages/Upload.tsx`, `dashboard/src/pages/ExperimentDashboard.tsx`, `dashboard/src/pages/History.tsx`, `dashboard/src/store/experimentStore.ts`
+- **Learnings for future iterations:**
+  - Upload form uses `FormData` with `corpus_files` (multiple appends for each file) and `qa_pairs_file` field names matching orchestrator's FastAPI endpoint
+  - `void handleSubmit()` pattern needed for onClick when handleSubmit is async — avoids unhandled promise warning
+  - Mock data types (Experiment, ExperimentStatus) still imported from mockData.ts for type definitions — only the mock data values removed from store
+---
+
+## 2026-03-29 - US-033
+- Added `cleanup_old_indexes()` function to `index/src/index_pipeline/loader.py`
+- Function lists all OpenSearch indexes matching `{experiment_id}_iter_*`, keeps the last 3 + best-performing (by Recall@5), deletes the rest
+- Integrated cleanup into orchestrator loop (`orchestrator/src/orchestrator/loop.py`) — runs after metrics are saved each iteration, wrapped in try/except so failures are non-fatal
+- Files changed: `index/src/index_pipeline/loader.py`, `orchestrator/src/orchestrator/loop.py`
+- **Learnings for future iterations:**
+  - OpenSearch `client.indices.get(index=pattern)` accepts wildcards and returns a dict keyed by index name
+  - Cleanup is non-fatal by design — wrapped in try/except so a cleanup failure doesn't abort the experiment loop
+  - Index naming convention `{experiment_id}_iter_{n}` makes pattern-based listing straightforward
+---
+
+## 2026-03-29 - US-034
+- Made agent importable without Arize env vars by guarding the instrumentation import in `__init__.py`
+- `agent/__init__.py` now checks `ARIZE_SPACE_ID` and `ARIZE_API_KEY` before importing `agent.instrumentation`
+- `agent/instrumentation.py` already had the guard (checks env vars before calling `register()`) — no changes needed there
+- Verified: `from agent.config import AgentConfig` and `from agent.graph import graph` both work without Arize env vars
+- Verified: tracing still initializes correctly when Arize env vars ARE set
+- Files changed: `agent/src/agent/__init__.py`
+- **Learnings for future iterations:**
+  - The instrumentation module already had a guard — the issue was only in `__init__.py` doing an unconditional import
+  - Double-guard pattern (both `__init__.py` and `instrumentation.py`) ensures safe imports from any entry point
+---
+
+## 2026-03-29 - US-035
+- Fixed E402 lint errors in `orchestrator/src/orchestrator/main.py` by adding `# noqa: E402` to imports after `load_dotenv` calls
+- The `.env` loading was already implemented (dotenv loads orchestrator/.env and agent/.env with `override=False`)
+- `python-dotenv>=1.2.2` was already in pyproject.toml dependencies
+- Files changed: `orchestrator/src/orchestrator/main.py`
+- **Learnings for future iterations:**
+  - The `load_dotenv` calls must be before other imports because `orchestrator.loop` imports agent modules that read env vars at import time
+  - Use `# noqa: E402` on imports after early `load_dotenv` calls — this is an intentional pattern, not a code smell
+  - `override=False` ensures system env vars take precedence over .env file values
+---
+
+## 2026-03-29 - US-036
+- Removed sys.path hack from `orchestrator/src/orchestrator/evaluation/runner.py`
+- orchestrator/pyproject.toml already had agent and index-pipeline as editable path dependencies via [tool.uv.sources]
+- loop.py already imported without sys.path hacks; runner.py was the only remaining file with the pattern
+- Verified uv sync installs both packages, typecheck passes, lint passes
+- Files changed: `orchestrator/src/orchestrator/evaluation/runner.py`
+- **Learnings for future iterations:**
+  - The path dependencies were already configured in prior stories (US-034) — this story was mostly cleanup of the last remaining sys.path hack
+  - `# type: ignore[import-not-found]` on cross-package imports is expected since mypy can't resolve editable path deps
+---
+
+## 2026-03-29 - US-037
+- Created `scripts/smoke_test.py` — end-to-end smoke test for the orchestrator pipeline
+- Script starts orchestrator on a random free port via `uv run uvicorn` subprocess
+- Creates experiment with legal-rag-bench corpus and QA CSV via multipart POST to /experiments
+- Polls GET /experiments/{id} every 15s until completed/error/stopped (10 min timeout)
+- Prints final status, iteration count, and all 6 metric values
+- Supports `--iterations` flag (default 1) for multi-iteration testing
+- Saves full experiment response to `scripts/smoke_test_results.json`
+- Added smoke test documentation to root CLAUDE.md
+- Files created: `scripts/smoke_test.py`
+- Files changed: `CLAUDE.md`
+- **Learnings for future iterations:**
+  - No root pyproject.toml exists — scripts use stdlib only and invoke orchestrator via `uv run` subprocess in orchestrator/ dir
+  - Orchestrator loads its own `.env` and `agent/.env` on startup via dotenv — no need to set env vars externally
+  - Multipart form-data with urllib requires manual boundary construction — no requests/httpx available in stdlib
+  - `find_free_port()` with socket bind-to-0 avoids port collisions in concurrent test runs
+---
+
+## 2026-03-29 - US-038
+- Extended smoke_test.py with per-iteration metrics table, config change reporting, and verifications
+- Added `METRIC_NAMES` constant for consistent metric key/display mapping
+- `print_metrics()` now shows a formatted table with all 6 metrics for every iteration
+- `print_config_changes()` prints config diff for each iteration (or "baseline / no changes")
+- `verify_results()` checks: all 6 metrics non-zero in every iteration, at least one config change between iter 1 and 2
+- Script exits 0 only if status is Complete AND all verifications pass
+- Files changed: `scripts/smoke_test.py`
+- **Learnings for future iterations:**
+  - Experiment response uses camelCase aliases (hallucinationRate, recallAt1, etc.) — match the Pydantic schema aliases
+  - `configDiff` is a list of `{parameter, oldValue, newValue}` objects per iteration — iteration 1 (baseline) has empty list
+  - Verification logic is separate from display — `verify_results()` returns failure list for clean exit code handling
+---

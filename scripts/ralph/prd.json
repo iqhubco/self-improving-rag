@@ -16,7 +16,7 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "notes": "Vite + React SPA, NOT Next.js. Use React Router for routing."
     },
     {
@@ -34,7 +34,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "notes": "Accepts CSV and PDF. Use mock submit handler that logs form data to console. No API calls yet."
     },
     {
@@ -51,7 +51,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "notes": "Create a mock data file (mockData.ts) with realistic experiment fixtures."
     },
     {
@@ -67,7 +67,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 4,
-      "passes": false,
+      "passes": true,
       "notes": "Hallucination uses red (lower is better). Recall uses blue. Faithfulness uses green. Answer Relevance uses yellow. Context Relevance uses orange. Recall@1 uses purple."
     },
     {
@@ -85,7 +85,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 5,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -102,7 +102,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 6,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -119,7 +119,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 7,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -137,7 +137,7 @@
         "Typecheck passes"
       ],
       "priority": 8,
-      "passes": false,
+      "passes": true,
       "notes": "Use plain fetch, no axios. Keep mock data as fallback for development."
     },
     {
@@ -152,7 +152,7 @@
         "Typecheck passes"
       ],
       "priority": 9,
-      "passes": false,
+      "passes": true,
       "notes": "Use uuid4 for IDs. SQLite database at orchestrator/data/experiments.db."
     },
     {
@@ -172,7 +172,7 @@
         "Typecheck passes"
       ],
       "priority": 10,
-      "passes": false,
+      "passes": true,
       "notes": "Do NOT start the background loop yet. Just persist the experiment."
     },
     {
@@ -187,7 +187,7 @@
         "Typecheck passes"
       ],
       "priority": 11,
-      "passes": false,
+      "passes": true,
       "notes": "Pydantic response schemas in schemas.py."
     },
     {
@@ -201,7 +201,7 @@
         "Typecheck passes"
       ],
       "priority": 12,
-      "passes": false,
+      "passes": true,
       "notes": "Use an asyncio.Event or similar cancellation mechanism for the background task."
     },
     {
@@ -215,7 +215,7 @@
         "Typecheck passes"
       ],
       "priority": 13,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -232,7 +232,7 @@
         "Typecheck passes"
       ],
       "priority": 14,
-      "passes": false,
+      "passes": true,
       "notes": "Store parsed output to data/{experiment_id}/parsed/ as JSON for reuse across iterations."
     },
     {
@@ -251,7 +251,7 @@
         "Tests pass"
       ],
       "priority": 15,
-      "passes": false,
+      "passes": true,
       "notes": "Can use LangChain text splitters under the hood."
     },
     {
@@ -269,7 +269,7 @@
         "Typecheck passes"
       ],
       "priority": 16,
-      "passes": false,
+      "passes": true,
       "notes": "Use OpenAI GPT-4o-mini for enrichment LLM calls to keep costs low."
     },
     {
@@ -286,7 +286,7 @@
         "Typecheck passes"
       ],
       "priority": 17,
-      "passes": false,
+      "passes": true,
       "notes": "Cohere support can be added later. Start with OpenAI models only."
     },
     {
@@ -303,7 +303,7 @@
         "Typecheck passes"
       ],
       "priority": 18,
-      "passes": false,
+      "passes": true,
       "notes": "Index name format: {experiment_id}_iter_{n}. Alias name format: {experiment_id}_active. The agent always queries the alias, never the index directly."
     },
     {
@@ -318,7 +318,7 @@
         "Typecheck passes"
       ],
       "priority": 19,
-      "passes": false,
+      "passes": true,
       "notes": "This is the pure function the orchestrator calls per iteration."
     },
     {
@@ -333,7 +333,7 @@
         "Typecheck passes"
       ],
       "priority": 20,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -350,7 +350,7 @@
         "Typecheck passes"
       ],
       "priority": 21,
-      "passes": false,
+      "passes": true,
       "notes": "Replaces the existing hardcoded OpenSearchRetriever. Uses alias_name (e.g. {experiment_id}_active) not raw index name."
     },
     {
@@ -367,7 +367,7 @@
         "Typecheck passes"
       ],
       "priority": 22,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -385,7 +385,7 @@
         "Typecheck passes"
       ],
       "priority": 23,
-      "passes": false,
+      "passes": true,
       "notes": "Use sentence-transformers for cross-encoder reranking."
     },
     {
@@ -402,7 +402,7 @@
         "Typecheck passes"
       ],
       "priority": 24,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -421,7 +421,7 @@
         "Tests pass"
       ],
       "priority": 25,
-      "passes": false,
+      "passes": true,
       "notes": "Critical: must not break the existing ui/ chat interface. Default graph should behave like current agent."
     },
     {
@@ -440,7 +440,7 @@
         "Typecheck passes"
       ],
       "priority": 26,
-      "passes": false,
+      "passes": true,
       "notes": "Reference implementation: /Users/sean/projects/notebooks/lgu/legal-rag-bench.ipynb. Use Arize Python SDK v8 (ArizeClient). Experiment names must be unique — use {experiment_name}_iter_{n} as incrementing postfix. Dataset rows have 'question', 'answer', 'relevant_passage_id' columns directly."
     },
     {
@@ -455,7 +455,7 @@
         "Typecheck passes"
       ],
       "priority": 27,
-      "passes": false,
+      "passes": true,
       "notes": "Use Arize Python SDK v8. The dataset is created once and reused across all iterations. Dataset rows are accessed in evaluators via dataset_row.get('question'), dataset_row.get('relevant_passage_id'), etc."
     },
     {
@@ -473,7 +473,7 @@
         "Typecheck passes"
       ],
       "priority": 28,
-      "passes": false,
+      "passes": true,
       "notes": "Reference: /Users/sean/projects/notebooks/lgu/legal-rag-bench.ipynb for recall evaluator pattern. Evaluators are passed as list to ArizeClient.experiments.run(evaluators=[...]). output is the full agent return value (dict with 'docs' and 'messages')."
     },
     {
@@ -489,7 +489,7 @@
         "Typecheck passes"
       ],
       "priority": 28,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -507,7 +507,7 @@
         "Typecheck passes"
       ],
       "priority": 29,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -525,7 +525,7 @@
         "Typecheck passes"
       ],
       "priority": 30,
-      "passes": false,
+      "passes": true,
       "notes": "This wires everything together. Runs as FastAPI BackgroundTask."
     },
     {
@@ -539,7 +539,7 @@
         "Typecheck passes"
       ],
       "priority": 31,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -556,7 +556,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 32,
-      "passes": false,
+      "passes": true,
       "notes": "Remove mock data fallback. Dashboard should require a running orchestrator."
     },
     {
@@ -571,8 +571,90 @@
         "Typecheck passes"
       ],
       "priority": 33,
-      "passes": false,
+      "passes": true,
       "notes": ""
+    },
+    {
+      "id": "US-034",
+      "title": "Make agent importable without Arize env vars",
+      "description": "As an orchestrator, I need to import agent.config and agent.graph without Arize tracing crashing at import time when ARIZE_SPACE_ID/ARIZE_API_KEY are not set.",
+      "acceptanceCriteria": [
+        "agent/__init__.py guards the instrumentation import so it only runs when ARIZE_SPACE_ID and ARIZE_API_KEY are both set in the environment",
+        "agent/instrumentation.py handles missing env vars gracefully (log warning, skip registration) instead of raising ValueError",
+        "Importing agent.config or agent.graph works without any Arize env vars set",
+        "When Arize env vars ARE set, tracing still initializes correctly",
+        "langgraph dev still works (existing agent functionality preserved)",
+        "Typecheck passes"
+      ],
+      "priority": 34,
+      "passes": true,
+      "notes": "Currently agent/__init__.py unconditionally imports agent.instrumentation which calls arize.otel.register() at module level. This crashes with ValueError if ARIZE_SPACE_ID is missing. The orchestrator imports agent.config in loop.py and hits this crash."
+    },
+    {
+      "id": "US-035",
+      "title": "Add .env file loading to orchestrator startup",
+      "description": "As a developer, I want the orchestrator to automatically load environment variables from .env files so I don't need to manually source them.",
+      "acceptanceCriteria": [
+        "Add python-dotenv to orchestrator dependencies",
+        "On FastAPI startup, load orchestrator/.env if it exists (using dotenv.load_dotenv)",
+        "Also load agent/.env if it exists (for OPENAI_API_KEY, HOST, USERNAME, PASSWORD, INDEX)",
+        "Environment variables from .env are available via os.environ throughout the app",
+        "Existing env vars are NOT overridden (system env takes precedence)",
+        "Typecheck passes"
+      ],
+      "priority": 35,
+      "passes": true,
+      "notes": "Currently the orchestrator reads env vars via os.environ.get() but never loads .env files. Users must manually run 'source .env' or use 'uv run --env-file .env'. The agent and index .env files contain: OPENAI_API_KEY, HOST, USERNAME, PASSWORD, INDEX, ARIZE_SPACE_ID, ARIZE_API_KEY, ANTHROPIC_API_KEY."
+    },
+    {
+      "id": "US-036",
+      "title": "Add orchestrator path dependencies for agent and index-pipeline",
+      "description": "As a developer, I need the orchestrator to declare agent and index-pipeline as path dependencies so they are installed in its venv.",
+      "acceptanceCriteria": [
+        "orchestrator/pyproject.toml lists agent and index-pipeline as dependencies",
+        "tool.uv.sources configures both as editable path dependencies pointing to ../agent and ../index",
+        "uv sync in orchestrator/ installs both packages without errors",
+        "loop.py can import agent.config.AgentConfig, index_pipeline.config.IndexPipelineConfig, index_pipeline.pipeline.run_pipeline without sys.path hacks",
+        "Remove the sys.path manipulation block from loop.py (lines that insert index/src and agent/src into sys.path)",
+        "Typecheck passes"
+      ],
+      "priority": 36,
+      "passes": true,
+      "notes": "Currently loop.py uses sys.path.insert hacks to find sibling packages. This is fragile. The pyproject.toml should use [tool.uv.sources] with path dependencies instead. Note: pyproject.toml may already have been partially updated — verify and clean up."
+    },
+    {
+      "id": "US-037",
+      "title": "End-to-end smoke test: run single iteration via orchestrator",
+      "description": "As a developer, I need to verify the full loop works by running a single iteration end-to-end.",
+      "acceptanceCriteria": [
+        "Create a test script or management command: scripts/smoke_test.py",
+        "Script starts the orchestrator, creates an experiment with legal-rag-bench corpus and QA CSV (from index/ directory), max_iterations=1",
+        "Script polls GET /experiments/{id} until status is 'completed' or 'error' (timeout after 10 minutes)",
+        "On completion, prints: final status, iteration count, all 6 metric values",
+        "On error, prints the error and exits with non-zero code",
+        "Script can be run with: uv run python scripts/smoke_test.py",
+        "Document in CLAUDE.md how to run the smoke test"
+      ],
+      "priority": 37,
+      "passes": true,
+      "notes": "This validates that indexing, evaluation, and metric collection all work end-to-end. Use max_iterations=1 to keep it fast — we just need to verify the pipeline completes without errors. The script should use the orchestrator's .env for config."
+    },
+    {
+      "id": "US-038",
+      "title": "End-to-end improvement loop: run 3 iterations and verify metric changes",
+      "description": "As a developer, I need to verify the full improvement loop works by running multiple iterations and confirming the diagnoser/prescriber produce meaningful config changes.",
+      "acceptanceCriteria": [
+        "Extend smoke_test.py with a --iterations flag (default 1, set to 3 for this test)",
+        "After completion, print per-iteration metrics in a table format",
+        "Print config changes made at each iteration",
+        "Verify that at least one config parameter changed between iteration 1 and iteration 2",
+        "Verify that metrics are non-zero for all 6 metrics in every iteration",
+        "Script exits 0 only if all verifications pass",
+        "Results are saved to scripts/smoke_test_results.json for inspection"
+      ],
+      "priority": 38,
+      "passes": true,
+      "notes": "This validates that the diagnose->prescribe->apply loop actually changes configs and produces different metrics. It does NOT validate that metrics improve (that's the system's job), just that the loop is functional."
     }
   ]
 }
