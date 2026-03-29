@@ -50,7 +50,7 @@ async def _generate_embedding(
     session: aiohttp.ClientSession,
     text: str,
 ) -> list[float]:
-    """Generate embedding via OpenAI text-embedding-3-large (1024 dims).
+    """Generate embedding via OpenAI text-embedding-3-large (3072 dims).
 
     Args:
         session: Active aiohttp session.
@@ -65,7 +65,7 @@ async def _generate_embedding(
         {
             "model": "text-embedding-3-large",
             "input": text,
-            "dimensions": 1024,
+            "dimensions": 3072,
         },
     )
     embedding: list[float] = data["data"][0]["embedding"]
@@ -292,6 +292,21 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             "size": 100,
             "query": {"knn": {"embedding": {"vector": hyde_embedding, "k": 100}}},
         }
+        # BM25 search using HyDE passage text as query — complements kNN
+        # by finding term-level matches with bench-book-style text.
+        hyde_bm25_body: dict[str, Any] = {
+            "size": 50,
+            "query": {
+                "multi_match": {
+                    "query": hyde_passage,
+                    "fields": [
+                        "chunk^2.0",
+                        "metadata.title^3.0",
+                    ],
+                    "type": "best_fields",
+                }
+            },
+        }
         variant_bodies: list[dict[str, Any]] = [
             {
                 "size": 100,
@@ -304,6 +319,7 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             client.search(index=alias, body=knn_body),
             client.search(index=alias, body=bm25_body),
             client.search(index=alias, body=hyde_knn_body),
+            client.search(index=alias, body=hyde_bm25_body),
         ]
         search_tasks.extend(
             client.search(index=alias, body=vb) for vb in variant_bodies
@@ -315,14 +331,16 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
         knn_hits: list[dict[str, Any]] = search_results[0]["hits"]["hits"]
         bm25_hits: list[dict[str, Any]] = search_results[1]["hits"]["hits"]
         hyde_hits: list[dict[str, Any]] = search_results[2]["hits"]["hits"]
+        hyde_bm25_hits: list[dict[str, Any]] = search_results[3]["hits"]["hits"]
 
         result_lists: list[tuple[list[dict[str, Any]], float]] = [
             (knn_hits, 2.0),
             (bm25_hits, 1.0),
             (hyde_hits, 2.0),
+            (hyde_bm25_hits, 1.0),
         ]
         for i, v_emb in enumerate(variant_embeddings):
-            v_hits: list[dict[str, Any]] = search_results[3 + i]["hits"]["hits"]
+            v_hits: list[dict[str, Any]] = search_results[4 + i]["hits"]["hits"]
             result_lists.append((v_hits, 0.5))
 
         fused = _multi_rrf_fuse(result_lists)
