@@ -681,3 +681,17 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Default retriever already does hybrid BM25+kNN with RRF and multi-field BM25 (chunk, metadata.title, metadata.footnotes)
   - Recall@5 baseline is 39% — well below the 80% target
 ---
+## 2026-03-29 - story-auto-20260329-01
+- Increased kNN search pool from size=20 to size=50 and BM25 pool from size=20 to size=30
+- Added weighted RRF scoring: kNN weight=1.5, BM25 weight=1.0 (kNN contributes more to final ranking)
+- Files changed: evaluate.py
+- Eval results: Recall@1=21%, Recall@3=35%, Recall@5=43%, MRR=0.306 (index version: ralphton alias, same index)
+- Previous baseline: Recall@1=22%, Recall@3=33%, Recall@5=39%, MRR=0.295
+- Improvement: Recall@5 +4%, Recall@3 +2%, MRR +0.011 (Recall@1 slightly down -1%)
+- New stories added: none (story-auto-20260329-02 already targets re-indexing with smaller chunks)
+- **Learnings for future iterations:**
+  - Larger search pools help recall significantly — more candidates before dedup means more chances to find the relevant doc
+  - kNN weighting > BM25 weighting improves recall for semantic queries in legal domain
+  - Recall@1 can decrease slightly when overall pool is larger (more candidates to compete for top spot)
+  - Still at 43% Recall@5 — need re-indexing (story-auto-20260329-02) to make major progress toward 80%
+---

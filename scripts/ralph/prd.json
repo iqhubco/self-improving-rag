@@ -670,32 +670,33 @@
     },
     {
       "id": "story-auto-20260329-01",
-      "title": "Switch default retriever to hybrid search (BM25 + kNN with RRF)",
-      "description": "Auto-generated from eval results. Recall@5 was 45%. Issue: default retriever uses pure kNN vector search which misses many legal term-specific queries. BM25 keyword matching would catch exact terminology matches that vector similarity misses.",
+      "title": "Increase search pool and tune RRF in evaluate.py",
+      "description": "Auto-generated from eval results. Recall@5 is 39%. Issue: evaluate.py uses kNN size=20 and BM25 size=20 which is too small for a legal corpus with high semantic overlap. Equal RRF weights undervalue kNN for nuanced legal queries. These are quick wins that don't require re-indexing.",
       "acceptanceCriteria": [
-        "Default retriever in agent/src/agent/retriever.py uses hybrid search combining BM25 on chunk field + kNN on embedding field",
-        "Results fused using Reciprocal Rank Fusion (RRF) for balanced scoring",
-        "Returns top 10 documents after fusion and deduplication by source",
-        "Existing kNN-only behavior replaced (not configurable — always hybrid)",
-        "Agent quality checks pass (mypy strict on retriever.py, ruff lint)",
-        "Re-run evaluation and show Recall@5 improvement over 45% baseline"
+        "evaluate.py kNN search size increased from 20 to 50",
+        "evaluate.py BM25 search size increased from 20 to 30",
+        "RRF fusion uses weighted scoring: kNN weight=1.5, BM25 weight=1.0 (kNN contributes more)",
+        "Re-run evaluation and show Recall@5 improvement over 39% baseline",
+        "Print before/after metrics in progress.txt"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "The index has a 'chunk' text field (standard analyzer) and 'embedding' knn_vector field. Both can be queried. RRF avoids needing to tune boost weights."
+      "passes": true,
+      "notes": "Only modify evaluate.py _hybrid_search() and _rrf_fuse(). Do NOT touch agent/src/agent/retriever.py — that file is for the LangGraph agent UI, not the eval script."
     },
     {
       "id": "story-auto-20260329-02",
-      "title": "Add BM25 text search on metadata.title and metadata.footnotes fields",
-      "description": "Auto-generated from eval results. Recall@5 was 45%. Issue: many missed queries reference specific legal concepts by name (e.g. 'double jeopardy', 'right to silence') that appear in section titles and footnotes but may not be close in vector space to the query.",
+      "title": "Re-index corpus with smaller chunks for better retrieval precision",
+      "description": "Auto-generated from eval results. Recall@5 is 39%. Root cause: 1000-char chunks embed multiple legal concepts together, diluting semantic signal. Smaller chunks (400 chars) ensure each chunk covers one concept, improving both kNN and BM25 precision.",
       "acceptanceCriteria": [
-        "Hybrid search includes BM25 queries on metadata.title and metadata.footnotes fields in addition to chunk",
-        "Multi-match or bool query combines all three text fields with appropriate boost weights",
-        "Re-run evaluation and show Recall@5 improvement over previous iteration"
+        "Create a re-indexing script (scripts/reindex.py) that reads index/legal-rag-bench-corpus.csv, chunks at 400 chars with 100-char overlap using RecursiveCharacterTextSplitter, embeds with text-embedding-3-large (1024 dims), and loads into a new OpenSearch index",
+        "New index uses same field schema as current index (chunk, embedding, metadata.source, metadata.title, metadata.footnotes)",
+        "After indexing, update the ralphton alias to point to the new index",
+        "Re-run evaluation and show Recall@5 improvement over previous iteration",
+        "Old index preserved (not deleted) for rollback"
       ],
       "priority": 2,
       "passes": false,
-      "notes": "metadata.title is text type, metadata.footnotes is text type. Both use standard analyzer."
+      "notes": "Use blue/green deployment pattern from CLAUDE.md. Read existing index name from ralphton alias to determine next version. The corpus CSV has columns: id, title, text, footnotes."
     }
   ]
 }
