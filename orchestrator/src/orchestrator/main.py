@@ -17,7 +17,7 @@ _REPO_ROOT = _ORCHESTRATOR_DIR.parent
 load_dotenv(_ORCHESTRATOR_DIR / ".env", override=False)
 load_dotenv(_REPO_ROOT / "agent" / ".env", override=False)
 
-from fastapi import (
+from fastapi import (  # noqa: E402
     BackgroundTasks,
     Depends,
     FastAPI,
@@ -26,14 +26,14 @@ from fastapi import (
     HTTPException,
     UploadFile,
 )
-from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.orm import Session
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
 
-from orchestrator.database import DB_DIR, engine, get_db
-from orchestrator.evaluation.dataset import upload_qa_dataset
-from orchestrator.loop import run_experiment
-from orchestrator.models import Base, Experiment, Iteration
-from orchestrator.schemas import (
+from orchestrator.database import DB_DIR, engine, get_db  # noqa: E402
+from orchestrator.evaluation.dataset import upload_qa_dataset  # noqa: E402
+from orchestrator.loop import run_experiment  # noqa: E402
+from orchestrator.models import Base, Experiment, Iteration  # noqa: E402
+from orchestrator.schemas import (  # noqa: E402
     ConfigChangeResponse,
     ExperimentResponse,
     IterationResponse,
