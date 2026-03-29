@@ -117,7 +117,7 @@ async def _generate_hyde_passage(
 async def _generate_query_variants(
     session: aiohttp.ClientSession,
     question: str,
-    n: int = 3,
+    n: int = 2,
 ) -> list[str]:
     """Generate alternative phrasings of a question using GPT-4o-mini.
 
@@ -154,6 +154,56 @@ async def _generate_query_variants(
     text: str = data["choices"][0]["message"]["content"] or ""
     variants = [line.strip() for line in text.strip().split("\n") if line.strip()]
     return variants[:n]
+
+
+async def _decompose_query(
+    session: aiohttp.ClientSession,
+    question: str,
+) -> list[str]:
+    """Decompose a complex question into focused sub-queries.
+
+    Breaks multi-faceted legal questions into simpler, independent aspects
+    that can each be searched separately. For simple questions, returns a
+    single-element list with just the original question.
+
+    Args:
+        session: Active aiohttp session.
+        question: Original user question.
+
+    Returns:
+        List of 1-3 focused sub-queries.
+    """
+    data = await _openai_post(
+        session,
+        "/v1/chat/completions",
+        {
+            "model": "gpt-4o-mini",
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a legal query decomposition expert for Victorian (Australian) "
+                        "judicial bench books. Given a legal question, determine if it asks "
+                        "about multiple distinct legal aspects. If so, decompose it into 2-3 "
+                        "focused sub-queries, each targeting a single legal concept or "
+                        "procedure. If the question is already focused on a single aspect, "
+                        "return just that question.\n\n"
+                        "Rules:\n"
+                        "- Each sub-query should be independently searchable\n"
+                        "- Preserve specific legal terminology from the original\n"
+                        "- Sub-queries should target different passages/sections\n"
+                        "- Return ONLY the queries, one per line, no numbering or bullets"
+                    ),
+                },
+                {"role": "user", "content": question},
+            ],
+            "temperature": 0.0,
+            "max_tokens": 200,
+        },
+    )
+    text: str = data["choices"][0]["message"]["content"] or ""
+    sub_queries = [line.strip() for line in text.strip().split("\n") if line.strip()]
+    return sub_queries[:3]
 
 
 def _multi_rrf_fuse(
@@ -386,22 +436,41 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             query_emb_task = _generate_embedding(session, query)
             hyde_passage_task = _generate_hyde_passage(session, query)
             variants_task = _generate_query_variants(session, query)
+            decompose_task = _decompose_query(session, query)
 
-            query_embedding, hyde_passage, variants = await asyncio.gather(
-                query_emb_task,
-                hyde_passage_task,
-                variants_task,
+            query_embedding, hyde_passage, variants, sub_queries = (
+                await asyncio.gather(
+                    query_emb_task,
+                    hyde_passage_task,
+                    variants_task,
+                    decompose_task,
+                )
             )
 
-            # Generate HyDE and variant embeddings (variants in parallel).
+            # Filter out sub-queries that are too similar to the original.
+            # If decomposition returned only the original query, skip it.
+            unique_subs = [
+                sq for sq in sub_queries
+                if sq.lower().strip("?. ") != query.lower().strip("?. ")
+            ]
+
+            # Generate HyDE, variant, and sub-query embeddings in parallel.
             hyde_emb_task = _generate_embedding(session, hyde_passage)
             variant_emb_tasks = [_generate_embedding(session, v) for v in variants]
+            sub_emb_tasks = [_generate_embedding(session, sq) for sq in unique_subs]
             all_emb_results = await asyncio.gather(
                 hyde_emb_task,
                 *variant_emb_tasks,
+                *sub_emb_tasks,
             )
             hyde_embedding: list[float] = all_emb_results[0]
-            variant_embeddings: list[list[float]] = list(all_emb_results[1:])
+            n_variants = len(variants)
+            variant_embeddings: list[list[float]] = list(
+                all_emb_results[1:1 + n_variants]
+            )
+            sub_embeddings: list[list[float]] = list(
+                all_emb_results[1 + n_variants:]
+            )
 
         # Step 2: Run all searches in parallel.
         # Exclude embedding vectors from _source to reduce response size.
@@ -453,6 +522,14 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             }
             for v_emb in variant_embeddings
         ]
+        sub_bodies: list[dict[str, Any]] = [
+            {
+                "size": 100,
+                "_source": {"excludes": src_excludes},
+                "query": {"knn": {"embedding": {"vector": s_emb, "k": 100}}},
+            }
+            for s_emb in sub_embeddings
+        ]
 
         search_tasks = [
             client.search(index=alias, body=knn_body),
@@ -462,6 +539,9 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
         ]
         search_tasks.extend(
             client.search(index=alias, body=vb) for vb in variant_bodies
+        )
+        search_tasks.extend(
+            client.search(index=alias, body=sb) for sb in sub_bodies
         )
 
         search_results = await asyncio.gather(*search_tasks)
@@ -485,9 +565,16 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             (hyde_hits, 2.0),
             (hyde_bm25_hits, 1.0),
         ]
-        for i, v_emb in enumerate(variant_embeddings):
-            v_hits: list[dict[str, Any]] = search_results[4 + i]["hits"]["hits"]
+        n_base = 4
+        for i in range(len(variant_embeddings)):
+            v_hits: list[dict[str, Any]] = search_results[n_base + i]["hits"]["hits"]
             result_lists.append((v_hits, 0.5))
+        n_after_variants = n_base + len(variant_embeddings)
+        for i in range(len(sub_embeddings)):
+            s_hits: list[dict[str, Any]] = search_results[
+                n_after_variants + i
+            ]["hits"]["hits"]
+            result_lists.append((s_hits, 0.5))
 
         fused = _multi_rrf_fuse(result_lists)
 
@@ -511,9 +598,12 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             )
 
         logger.info(
-            "Hybrid retrieval: %d docs from %d search signals",
+            "Hybrid retrieval: %d docs from %d signals "
+            "(%d variants, %d sub-queries)",
             len(docs),
             len(result_lists),
+            len(variant_embeddings),
+            len(sub_embeddings),
         )
 
     finally:
