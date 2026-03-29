@@ -853,7 +853,7 @@
     {
       "id": "story-auto-20260330-04",
       "title": "LLM-based passage reranking with legal-specific prompt",
-      "passes": false,
+      "passes": true,
       "priority": 0,
       "description": "Auto-generated from experiment ralph-story-auto-20260330-03-v4. Recall@5 is 68%. Near-miss failures (right section, wrong passage) remain dominant. Previous LLM reranking was 'too generic'. Use GPT-4o-mini with a legal-domain-specific prompt to rerank the top 20 deduped candidates, scoring each passage's relevance to the query in the context of Victorian law. The prompt should specifically ask whether the passage directly addresses the legal question asked.",
       "acceptanceCriteria": [

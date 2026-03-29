@@ -7,7 +7,7 @@ Started: Sun Mar 29 12:10:56 KST 2026
 - Arize dataset ID: RGF0YXNldDozMzcyODU6WXM3cA== (legal-rag-qa-dataset, 100 examples)
 - ArizeClient setup: `request_verify=False`, set SSL_CERT_FILE and REQUESTS_CA_BUNDLE via certifi before importing
 - Analyze failures: `ax experiments export <ID> --stdout` (set SSL_CERT_FILE for ax CLI too)
-- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03), 56% confirmed after enrichment experiments (story-auto-20260329-04), 58% after HyDE multi-signal search (story-auto-20260329-05), 59% after cross-encoder reranking (story-auto-20260329-06), 63% after multi-query retrieval (story-auto-20260329-07), 65% after 3072-dim re-index + HyDE BM25 (story-auto-20260329-11), 66% after contextual embedding (story-auto-20260330-02), 68% after HyDE smart dedup (story-auto-20260330-03)
+- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03), 56% confirmed after enrichment experiments (story-auto-20260329-04), 58% after HyDE multi-signal search (story-auto-20260329-05), 59% after cross-encoder reranking (story-auto-20260329-06), 63% after multi-query retrieval (story-auto-20260329-07), 65% after 3072-dim re-index + HyDE BM25 (story-auto-20260329-11), 66% after contextual embedding (story-auto-20260330-02), 68% after HyDE smart dedup (story-auto-20260330-03), 70% after LLM reranking (story-auto-20260330-04)
 - Current active index: self_ralph_v11 (3072-dim embeddings, 400-char chunks, 100 overlap, contextual embedding with title). Retriever uses 3072 dims.
 - Contextual embedding: embed "title\n\nchunk" but store only raw chunk text. Gives kNN section context without polluting BM25. +1pp R@5, +6pp R@1.
 - Heading-based chunking HURTS recall (57% vs 65%) — variable section sizes lose the well-tuned 400-char sweet spot
@@ -20,6 +20,7 @@ Started: Sun Mar 29 12:10:56 KST 2026
 - Cross-encoder reranking (ms-marco-MiniLM-L-6-v2): provides negligible improvement (+1pt) for legal text. Full reranking HURTS badly (34%), blended with weight=0.05 gives marginal improvement. Not worth the latency for this corpus.
 - Dedup-before-rerank: always dedup by source first, then rerank. Reranking raw fused results removes relevant sources that survive dedup.
 - Smart dedup: use HyDE kNN scores (not original query kNN scores) to pick best passage per source. HyDE provides complementary signal; original query kNN scores double-count what's already in RRF. +2pp R@5, +4pp R@1.
+- LLM reranking: GPT-4o-mini pointwise scoring with legal-specific prompt. Full reranking HURTS (62% vs 68%), but blended 80/20 with RRF rank helps (+2pp to 70%). Key: LLM scores are secondary signal, not primary. 90/10 blend also hurts (65%). Optimal: 0.8*rank_score + 0.2*llm_score.
 - ColBERT via AutoModel DOES NOT WORK: `colbert-ir/colbertv2.0` projection layer is not loaded by `AutoModel`, gives 0% recall. Avoid transformers-based ColBERT without a dedicated library.
 - _source_excludes: always exclude embedding vectors from OpenSearch responses to reduce data transfer
 - Index enrichments (title prefix, footnote append) HURT recall — don't add text to chunks for this corpus. Ranking/search tuning is the path forward.
@@ -945,4 +946,21 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Using original query kNN scores for dedup double-counts what's already in RRF — use HyDE scores instead for a complementary signal
   - HyDE passage represents what the ideal answer looks like — better for discriminating near-miss passages than the original query
   - Smart dedup helps R@1 more than R@5 (+4pp vs +2pp) — fine-grained passage selection matters more at top-1
+---
+
+## 2026-03-30 - story-auto-20260330-04
+- Implemented LLM-based passage reranking with legal-domain-specific prompt
+- GPT-4o-mini scores each of top 20 deduped passages on 0-10 scale for relevance to Victorian law question
+- Full LLM reranking (100% LLM): 62% R@5 — HURTS (worse than 68% baseline)
+- Blended 80/20 (0.8*RRF_rank + 0.2*LLM_score): 70% R@5 — BEST (+2pp)
+- Blended 90/10 (0.9*RRF_rank + 0.1*LLM_score): 65% R@5 — worse than 80/20
+- Files changed: agent/src/agent/retriever.py
+- Arize experiments: ralph-story-auto-20260330-04 (full LLM, 62%), ralph-story-auto-20260330-04-v2 (80/20 blend, 70%), ralph-story-auto-20260330-04-v3 (90/10 blend, 65%)
+- New stories added: none yet (analyzing if more stories needed)
+- **Learnings for future iterations:**
+  - LLM reranking confirms the same pattern as cross-encoder: never fully override RRF ranking
+  - Blended scoring works best at 80/20 — enough LLM influence to improve, not enough to override
+  - The 80/20 blend weight is surprisingly sensitive — 90/10 loses most of the benefit
+  - LLM reranking adds ~2s latency per query (one extra GPT-4o-mini call with all passages)
+  - R@1 stayed flat at 37-38% despite R@5 improving — the LLM helps mid-rank passages more than top-1
 ---
