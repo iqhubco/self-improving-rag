@@ -52,6 +52,8 @@ Started: Sun Mar 29 12:10:56 KST 2026
 - Arize SDK v8: `ArizeClient.experiments.run()` uses `dataset=` param (not `dataset_id=`), returns `(Experiment, DataFrame)`
 - Arize experiment DataFrame columns: `eval.{evaluator_fn_name}.score`, `eval.{evaluator_fn_name}.explanation` — use function name as prefix
 - LLM-as-judge: use `urllib.request` direct to OpenAI API for lightweight sync calls (no langchain/openai SDK dependency in orchestrator)
+- Arize `datasets.create()` requires `space=` (space ID/name from `ARIZE_SPACE_ID` env var) and `examples=` (list of dicts or DataFrame)
+- Experiment model has `dataset_id` column — set during creation via `upload_qa_dataset()` in `evaluation/dataset.py`
 ---
 
 ## 2026-03-29 - US-001
@@ -465,4 +467,20 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - For sync-from-async in Arize tasks (which run in sync context), use `concurrent.futures.ThreadPoolExecutor` + `asyncio.run()` when event loop is already running
   - `ArizeClient(request_verify=False)` needed for macOS SSL compatibility
   - Experiment DataFrame columns follow pattern `eval.{function_name}.score` where function_name is the Python function name
+---
+
+## 2026-03-29 - US-026b
+- Added `dataset_id` column (nullable String) to Experiment model in `models.py`
+- Created `orchestrator/src/orchestrator/evaluation/dataset.py` with `upload_qa_dataset()` function
+- Updated `POST /experiments` in `main.py` to upload Q&A pairs as Arize dataset and store `dataset_id`
+- Uses `ArizeClient.datasets.create(name=..., space=..., examples=...)` with list of dicts (not DataFrame)
+- Dataset name format: `{experiment_name}-qa-dataset`
+- Graceful failure: if Arize upload fails, experiment still created with `dataset_id=None`
+- Files created: `orchestrator/src/orchestrator/evaluation/dataset.py`
+- Files changed: `orchestrator/src/orchestrator/models.py`, `orchestrator/src/orchestrator/main.py`
+- **Learnings for future iterations:**
+  - Arize SDK v8 `datasets.create()` requires `space` param (space ID or name) — use `ARIZE_SPACE_ID` env var
+  - `datasets.create()` uses `examples=` param (list of dicts or DataFrame), not `data=`
+  - No pandas import needed — can pass plain list of dicts as examples
+  - mypy strict mode doesn't require pandas-stubs when you avoid importing pandas directly
 ---

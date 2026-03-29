@@ -455,7 +455,7 @@
         "Typecheck passes"
       ],
       "priority": 27,
-      "passes": false,
+      "passes": true,
       "notes": "Use Arize Python SDK v8. The dataset is created once and reused across all iterations. Dataset rows are accessed in evaluators via dataset_row.get('question'), dataset_row.get('relevant_passage_id'), etc."
     },
     {
