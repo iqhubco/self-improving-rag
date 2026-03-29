@@ -142,8 +142,8 @@
       "question": "Olivia illegally bought cannabis from a tobacconist. As she left, she saw a man firebomb the store. She is now a witness in the arson trial. What legal privilege should she consider when giving her evidence?",
       "relevant_passage_id": "2.5-c1-s1",
       "retrieved_sources": [
-        "2.5.1-c1-s1",
         "2.5-c1-s2",
+        "2.5.1-c1-s1",
         "4.21-c5-s3",
         "4.21-c2-s2",
         "4.9-c2-s5"
@@ -306,7 +306,7 @@
         "4.6.2-c1-s1",
         "4.15-c3-s6",
         "7.4.11.1-c2-s2",
-        "7.2.1.1-c4-s1"
+        "4.6.1-c3-s1"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -465,8 +465,8 @@
         "7.5.21.1-c1-s1",
         "7.5.21.2-c1-s1",
         "7.5.21.1-c2-s1",
-        "7.5.21-c1-s1",
-        "7.5.21.1-c4-s1"
+        "7.5.21.1-c4-s1",
+        "7.5.21-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -961,8 +961,8 @@
         "7.2.5.1-c4-s4",
         "7.2.5.2-c6-s4",
         "7.2.5.4-c1-s1",
-        "7.2.5.1-c5-s1",
-        "7.2.5.1-c3-s2"
+        "7.2.5.1-c3-s2",
+        "7.2.5.2-c3-s2"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -992,9 +992,9 @@
       "retrieved_sources": [
         "7.2.5.1-c4-s1",
         "7.2.5.1-c4-s2",
-        "7.2.5.2-c6-s2",
         "7.2.5.2-c3-s4",
-        "7.2.5.1-c3-s4"
+        "7.2.5.1-c3-s4",
+        "7.2.5.2-c6-s2"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -1202,7 +1202,7 @@
         "8.2.1-c1-s2",
         "7.4.8-c3-s2",
         "7.4.8-c3-s9",
-        "7.4.8-c3-s3"
+        "7.4.10-c2-s2"
       ],
       "hit_at_1": false,
       "hit_at_3": true,

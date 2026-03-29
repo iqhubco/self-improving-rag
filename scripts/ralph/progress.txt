@@ -4,7 +4,9 @@ Started: Sun Mar 29 12:10:56 KST 2026
 
 ## Codebase Patterns
 - evaluate.py: run via `cd agent && uv run python ../evaluate.py --alias ralphton --dataset ../qa_dataset.json --output ../eval_results.json`
-- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03)
+- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03), 56% confirmed after enrichment experiments (story-auto-20260329-04)
+- Index enrichments (title prefix, footnote append) HURT recall — don't add text to chunks for this corpus. Ranking/search tuning is the path forward.
+- Failure analysis: 28/50 failures are near-misses (right section, wrong passage) — this is a ranking problem, not indexing
 - Re-indexing script: `scripts/reindex.py` — run from `index/` dir via `uv run python ../scripts/reindex.py`
 - Blue/green index naming: `self_ralph_v{N}`, alias `ralphton` swapped atomically
 - Old index `workshop-index-2` preserved as rollback target
@@ -734,4 +736,22 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Larger search pools (100/50) only help when combined with stronger RRF weighting; alone they barely change results
   - BM25 field boosting (chunk^2, title^3) has meaningful impact, especially for queries that use legal terminology matching section titles
   - The linter auto-reformats evaluate.py to use ArizeClient SDK directly instead of subprocess CLI — future iterations should be aware of this
+---
+
+## 2026-03-29 18:00 KST - story-auto-20260329-04
+- Tested 3 index enrichment strategies to improve Recall@5 beyond 56% baseline
+- Approach 1: 300-char chunks + title prefix → self_ralph_v2 (31,976 chunks) → Recall@5 = 53% (WORSE)
+- Approach 2: 400-char chunks + title prefix → self_ralph_v3 (22,752 chunks) → Recall@5 = 50% (WORSE)
+- Approach 3: 400-char chunks + footnote enrichment → self_ralph_v4 (22,752 chunks) → Recall@5 = 48% (WORSE)
+- All enrichments degraded performance — reverted alias to self_ralph_v1
+- Files changed: scripts/reindex.py (added --title-prefix, --footnote-enrichment flags), scripts/ralph/prd.json
+- Eval results: Recall@5=56%, MRR=0.360 (index version: self_ralph_v1, confirmed baseline)
+- New stories added: story-auto-20260329-05 (search ranking improvements)
+- **Learnings for future iterations:**
+  - Title prefix makes chunk embeddings LESS discriminative — all chunks from a section become too similar
+  - Footnote enrichment adds noise to embeddings rather than useful signal
+  - For this legal corpus, the plain 400-char chunks with no enrichment produce the best embeddings
+  - 28/50 failures are near-misses (right legal section, wrong specific passage) — this is a RANKING problem
+  - Future improvements should focus on search/fusion tuning, not index enrichments
+  - Smaller chunks (300 vs 400) create more noise with more candidates, hurting precision
 ---

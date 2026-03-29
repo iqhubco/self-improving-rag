@@ -115,12 +115,16 @@ def _chunk_corpus(
     chunk_size: int,
     chunk_overlap: int,
     title_prefix: bool = False,
+    footnote_enrichment: bool = False,
 ) -> list[dict[str, Any]]:
     """Split corpus documents into chunks, preserving metadata.
 
     When title_prefix is True, the section title is prepended to each
-    individual chunk so that every chunk carries its section context
-    (important for embedding quality).
+    individual chunk so that every chunk carries its section context.
+
+    When footnote_enrichment is True, footnotes are appended to each
+    chunk. Footnotes contain passage-specific legal references that
+    help differentiate similar passages from the same section.
     """
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
@@ -139,11 +143,15 @@ def _chunk_corpus(
         split_texts = splitter.split_text(text)
 
         for i, chunk_text in enumerate(split_texts):
+            enriched_text = chunk_text
+
             # Prepend title to each chunk for embedding context
             if title_prefix and title:
-                enriched_text = f"{title}\n\n{chunk_text}"
-            else:
-                enriched_text = chunk_text
+                enriched_text = f"{title}\n\n{enriched_text}"
+
+            # Append footnotes for passage-specific context
+            if footnote_enrichment and footnotes:
+                enriched_text = f"{enriched_text}\n\nFootnotes: {footnotes}"
 
             chunks.append({
                 "chunk": enriched_text,
@@ -244,6 +252,11 @@ def main() -> None:
         help="Prepend section title to each chunk before embedding",
     )
     parser.add_argument(
+        "--footnote-enrichment",
+        action="store_true",
+        help="Append footnotes to each chunk before embedding",
+    )
+    parser.add_argument(
         "--skip-swap", action="store_true", help="Skip alias swap (for testing)"
     )
     args = parser.parse_args()
@@ -270,7 +283,10 @@ def main() -> None:
         print(f"Loaded {len(docs)} documents")
 
         print("Chunking...")
-        chunks = _chunk_corpus(docs, args.chunk_size, args.chunk_overlap, args.title_prefix)
+        chunks = _chunk_corpus(
+            docs, args.chunk_size, args.chunk_overlap,
+            args.title_prefix, args.footnote_enrichment,
+        )
         print(f"Created {len(chunks)} chunks")
 
         # 3. Create new index
@@ -307,6 +323,7 @@ def main() -> None:
             "total_docs": len(docs),
             "total_chunks": len(chunks),
             "title_prefix": args.title_prefix,
+            "footnote_enrichment": args.footnote_enrichment,
         }, indent=2))
 
     finally:
