@@ -58,6 +58,7 @@ Started: Sun Mar 29 12:10:56 KST 2026
 - Anthropic API via `urllib.request`: POST to `https://api.anthropic.com/v1/messages`, `x-api-key` header, response in `data["content"][0]["text"]`
 - Prescriber: `prescribe(diagnosis, index_config, agent_config, history)` in `orchestrator/src/orchestrator/improvement/prescriber.py` — returns `ImprovementPlan` with max 3 `ConfigChange` objects
 - `apply_improvements(index_config, agent_config, plan)` returns `(new_index_dict, new_agent_dict)` — caller must `from_dict()` to get typed configs
+- Orchestrator loop: `run_experiment(experiment_id, stop_event)` in `orchestrator/src/orchestrator/loop.py` — async, uses `asyncio.to_thread()` for blocking calls, `SessionLocal()` for background DB access
 ---
 
 ## 2026-03-29 - US-001
@@ -539,4 +540,21 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Hallucination rate is inverted (lower is better) — special-cased in beneficial change detection
   - `apply_improvements` returns plain dicts, not config dataclass instances — caller should use `from_dict()` to reconstruct typed configs
   - Prescriber reuses same Anthropic API pattern as diagnoser: urllib.request + JSON response + code fence stripping
+---
+
+## 2026-03-29 - US-030
+- Implemented orchestrator loop in `orchestrator/src/orchestrator/loop.py` with `run_experiment(experiment_id, stop_event)` async function
+- Loop coordinates: parse corpus (once, cached) -> for each iteration: run_pipeline -> run_evaluation -> save metrics -> check convergence -> diagnose -> prescribe -> apply improvements
+- Convergence detection: < 2% improvement across ALL 6 metrics for 2 consecutive iterations
+- Updates experiment status at each phase (indexing/evaluating/improving)
+- Handles stop signal via `asyncio.Event.is_set()`, max_iterations limit, and resume from last iteration
+- Uses `asyncio.to_thread()` to run blocking operations (pipeline, evaluation, diagnosis, prescription) without blocking the event loop
+- Saves improvement plan + diagnosis to iteration record as JSON
+- Files created: `orchestrator/src/orchestrator/loop.py`
+- **Learnings for future iterations:**
+  - ruff auto-format can move `type: ignore` comments away from the `from` line in multi-line imports — put `type: ignore` on the `from` line, not individual import names
+  - `SessionLocal()` must be used directly in background tasks (not FastAPI's `Depends(get_db)` which is request-scoped)
+  - Index pipeline and agent packages need `sys.path` manipulation to be importable from orchestrator — deferred imports inside the function
+  - `_update_status` helper uses its own db session since the main session may be in a different state
+  - Convergence checks the last N *consecutive pairs* of iterations, not absolute values
 ---
