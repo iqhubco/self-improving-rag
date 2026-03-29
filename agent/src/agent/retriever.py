@@ -187,28 +187,63 @@ def _multi_rrf_fuse(
 def _dedup_by_source(
     fused: list[dict[str, Any]],
     limit: int = 10,
+    knn_scores: dict[str, float] | None = None,
 ) -> list[dict[str, Any]]:
-    """Deduplicate hits by source metadata, keeping first occurrence.
+    """Deduplicate hits by source, picking the best passage per source.
+
+    When knn_scores is provided, selects the passage with the highest
+    kNN similarity score from each source group. This addresses near-miss
+    failures where the right section is retrieved but the wrong passage
+    is kept by RRF rank alone.
+
+    Inter-source ordering is preserved based on best RRF rank per source.
 
     Args:
         fused: RRF-fused hits in rank order.
         limit: Maximum number of deduplicated results.
+        knn_scores: Optional mapping of doc_id to kNN cosine similarity.
 
     Returns:
         Deduplicated hits list.
     """
-    seen: set[str] = set()
-    deduped: list[dict[str, Any]] = []
-    for hit in fused:
+    # Group hits by source, tracking their RRF rank position.
+    source_groups: dict[str, list[tuple[int, dict[str, Any]]]] = {}
+    no_source: list[tuple[int, dict[str, Any]]] = []
+
+    for rank, hit in enumerate(fused):
         source: str = hit["_source"].get("metadata", {}).get("source", "")
-        if source and source in seen:
+        if not source:
+            no_source.append((rank, hit))
             continue
-        if source:
-            seen.add(source)
-        deduped.append(hit)
-        if len(deduped) >= limit:
-            break
-    return deduped
+        if source not in source_groups:
+            source_groups[source] = []
+        source_groups[source].append((rank, hit))
+
+    # For each source, pick the best passage.
+    best_per_source: list[tuple[int, dict[str, Any]]] = []
+    for group in source_groups.values():
+        # Use the best RRF rank for inter-source ordering.
+        best_rrf_rank = min(rank for rank, _ in group)
+
+        if len(group) == 1 or knn_scores is None:
+            # Keep the highest-ranked passage.
+            best_per_source.append((best_rrf_rank, group[0][1]))
+        else:
+            # Pick passage with highest kNN similarity to query.
+            best_hit = group[0][1]
+            best_score = -1.0
+            for _, hit in group:
+                score = knn_scores.get(hit["_id"], -1.0)
+                if score > best_score:
+                    best_score = score
+                    best_hit = hit
+            best_per_source.append((best_rrf_rank, best_hit))
+
+    best_per_source.extend(no_source)
+    # Sort by original RRF rank to preserve inter-source ordering.
+    best_per_source.sort(key=lambda x: x[0])
+
+    return [hit for _, hit in best_per_source[:limit]]
 
 
 async def default_retrieve(state: Any) -> dict[str, Any]:
@@ -270,12 +305,16 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             variant_embeddings: list[list[float]] = list(all_emb_results[1:])
 
         # Step 2: Run all searches in parallel.
+        # Exclude embedding vectors from _source to reduce response size.
+        src_excludes: list[str] = ["embedding"]
         knn_body: dict[str, Any] = {
             "size": 100,
+            "_source": {"excludes": src_excludes},
             "query": {"knn": {"embedding": {"vector": query_embedding, "k": 100}}},
         }
         bm25_body: dict[str, Any] = {
             "size": 50,
+            "_source": {"excludes": src_excludes},
             "query": {
                 "multi_match": {
                     "query": query,
@@ -290,10 +329,12 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
         }
         hyde_knn_body: dict[str, Any] = {
             "size": 100,
+            "_source": {"excludes": src_excludes},
             "query": {"knn": {"embedding": {"vector": hyde_embedding, "k": 100}}},
         }
         hyde_bm25_body: dict[str, Any] = {
             "size": 50,
+            "_source": {"excludes": src_excludes},
             "query": {
                 "multi_match": {
                     "query": hyde_passage,
@@ -308,6 +349,7 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
         variant_bodies: list[dict[str, Any]] = [
             {
                 "size": 100,
+                "_source": {"excludes": src_excludes},
                 "query": {"knn": {"embedding": {"vector": v_emb, "k": 100}}},
             }
             for v_emb in variant_embeddings
@@ -331,6 +373,13 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
         hyde_hits: list[dict[str, Any]] = search_results[2]["hits"]["hits"]
         hyde_bm25_hits: list[dict[str, Any]] = search_results[3]["hits"]["hits"]
 
+        # Extract HyDE kNN scores for smart dedup. HyDE embeddings represent
+        # what the ideal passage looks like, providing a complementary signal
+        # to the original query kNN scores already in RRF.
+        hyde_knn_scores: dict[str, float] = {
+            hit["_id"]: float(hit["_score"]) for hit in hyde_hits
+        }
+
         result_lists: list[tuple[list[dict[str, Any]], float]] = [
             (knn_hits, 2.0),
             (bm25_hits, 1.0),
@@ -343,8 +392,10 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
 
         fused = _multi_rrf_fuse(result_lists)
 
-        # Step 4: Deduplicate by source.
-        deduped = _dedup_by_source(fused, limit=10)
+        # Step 4: Deduplicate by source (smart selection via HyDE score).
+        deduped = _dedup_by_source(
+            fused, limit=10, knn_scores=hyde_knn_scores,
+        )
 
         # Convert to LangChain Documents.
         docs: list[Document] = []
