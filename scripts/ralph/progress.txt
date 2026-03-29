@@ -4,7 +4,9 @@ Started: Sun Mar 29 12:10:56 KST 2026
 
 ## Codebase Patterns
 - evaluate.py: run via `cd agent && uv run python ../evaluate.py --alias ralphton --dataset ../qa_dataset.json --output ../eval_results.json`
-- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03), 56% confirmed after enrichment experiments (story-auto-20260329-04), 58% after HyDE multi-signal search (story-auto-20260329-05)
+- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03), 56% confirmed after enrichment experiments (story-auto-20260329-04), 58% after HyDE multi-signal search (story-auto-20260329-05), 59% after cross-encoder reranking (story-auto-20260329-06)
+- Cross-encoder reranking (ms-marco-MiniLM-L-6-v2): provides negligible improvement (+1pt) for legal text. Full reranking HURTS badly (34%), blended with weight=0.05 gives marginal improvement. Not worth the latency for this corpus.
+- Dedup-before-rerank: always dedup by source first, then rerank. Reranking raw fused results removes relevant sources that survive dedup.
 - Index enrichments (title prefix, footnote append) HURT recall — don't add text to chunks for this corpus. Ranking/search tuning is the path forward.
 - Failure analysis: 28/50 failures are near-misses (right section, wrong passage) — this is a ranking problem, not indexing
 - HyDE (hypothetical document embedding): generates passage-like text, embeds it, uses as additional kNN signal — complementary to direct query embedding
@@ -784,4 +786,22 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - The original RRF/BM25/kNN weights were already well-optimized — don't change them
   - Index-level changes (chunk size, enrichments) have diminishing returns — search-time improvements are the path forward
   - 42 failures remain: need to analyze failure patterns with HyDE to find next improvement vector
+---
+
+## 2026-03-29 19:30 KST - story-auto-20260329-06
+- Implemented cross-encoder reranking in evaluate.py using sentence-transformers CrossEncoder (ms-marco-MiniLM-L-6-v2)
+- Key design: dedup by source FIRST, then rerank deduped candidates (reranking before dedup catastrophically drops recall from 58% to 34%)
+- Blended scoring approach: (1-w)*rank_score + w*normalized_ce_score with weight=0.05
+- Full reranking (weight=1.0): 34% Recall@5 — disastrous
+- Heavy blend (weight=0.3): 54% — still hurts
+- Light blend (weight=0.05): 59% — marginal +1pt improvement
+- Files changed: evaluate.py (added _get_cross_encoder, _rerank_results, --rerank flag, rerank param threading)
+- Eval results: Recall@5=59%, Recall@3=49%, Recall@1=24%, MRR=0.392 (index version: self_ralph_v1, with --hyde --rerank)
+- Previous baseline: Recall@5=58% (with --hyde only)
+- New stories added: story-auto-20260329-07 (multi-query retrieval with LLM-generated query variants)
+- **Learnings for future iterations:**
+  - MS MARCO cross-encoder does NOT generalize well to domain-specific legal text — provides negligible signal
+  - Always dedup by source BEFORE reranking — reranking raw fused results causes source loss
+  - The improvement path is not better ranking of existing candidates, but better candidate generation (query variants, more signals)
+  - 42 failures remain, many near-misses where query phrasing doesn't match bench book terminology
 ---

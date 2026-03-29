@@ -743,7 +743,7 @@
     {
       "id": "story-auto-20260329-06",
       "title": "Add cross-encoder reranking to evaluation search pipeline",
-      "passes": false,
+      "passes": true,
       "priority": 1,
       "description": "Auto-generated from eval results. Recall@5 is 58% with HyDE. 17/42 failures are near-misses (right section, wrong chunk). Cross-encoder reranking over a larger candidate pool can re-score passages with full query-passage attention, fixing ranking errors that embedding similarity alone cannot resolve.",
       "acceptanceCriteria": [
@@ -752,6 +752,20 @@
         "Use cross-encoder/ms-marco-MiniLM-L-6-v2 model (already in agent dependencies)",
         "Add --rerank CLI flag to evaluate.py",
         "Re-run evaluation with --hyde --rerank and show Recall@5 improvement over 58% baseline",
+        "Print before/after metrics in progress.txt"
+      ]
+    },
+    {
+      "id": "story-auto-20260329-07",
+      "title": "Add multi-query retrieval with LLM-generated query variants",
+      "passes": false,
+      "priority": 1,
+      "description": "Auto-generated from eval results. Recall@5 is 59% after cross-encoder reranking. 42 failures remain, many are near-misses where the query doesn't match the exact phrasing in the bench book. Generating 2-3 query variants (e.g., legal terminology rephrasing, key concept extraction) and merging their results via RRF should capture different retrieval signals and improve coverage.",
+      "acceptanceCriteria": [
+        "Add _generate_query_variants() that uses gpt-4o-mini to produce 2-3 alternative phrasings of the question focusing on legal terminology",
+        "Run separate kNN searches for each variant embedding and include them in the multi-RRF fusion",
+        "Add --multi-query CLI flag to evaluate.py",
+        "Re-run evaluation with --hyde --multi-query and show Recall@5 improvement over 59% baseline",
         "Print before/after metrics in progress.txt"
       ]
     }
