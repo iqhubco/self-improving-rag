@@ -195,6 +195,9 @@ async def run_experiment(
             db.commit()
             return
 
+        # Mark experiment as running
+        _update_status(experiment_id, "running")
+
         # --- Parse corpus (once) ---
         _update_status(experiment_id, "indexing")
 

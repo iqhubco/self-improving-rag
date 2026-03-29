@@ -8,12 +8,21 @@ import logging
 import uuid
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import (
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    UploadFile,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from orchestrator.database import DB_DIR, engine, get_db
 from orchestrator.evaluation.dataset import upload_qa_dataset
+from orchestrator.loop import run_experiment
 from orchestrator.models import Base, Experiment, Iteration
 from orchestrator.schemas import (
     ConfigChangeResponse,
@@ -53,6 +62,7 @@ def health() -> dict[str, str]:
 
 @app.post("/experiments")
 async def create_experiment(
+    background_tasks: BackgroundTasks,
     db: Annotated[Session, Depends(get_db)],
     name: Annotated[str, Form()],
     domain_hint: Annotated[str, Form()] = "general",
@@ -109,6 +119,11 @@ async def create_experiment(
     )
     db.add(experiment)
     db.commit()
+
+    # Create a stop event and start the background loop
+    event = asyncio.Event()
+    stop_events[experiment_id] = event
+    background_tasks.add_task(run_experiment, experiment_id, event)
 
     return {"id": experiment_id, "status": "pending"}
 
@@ -308,6 +323,7 @@ def stop_experiment(
 @app.post("/experiments/{experiment_id}/resume")
 def resume_experiment(
     experiment_id: str,
+    background_tasks: BackgroundTasks,
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, str]:
     """Resume a stopped experiment."""
@@ -320,8 +336,10 @@ def resume_experiment(
             detail=f"Experiment cannot be resumed in '{experiment.status}' state",
         )
 
-    # Reset the stop event so the loop can run
-    stop_events[experiment_id] = asyncio.Event()
+    # Reset the stop event and restart the background loop
+    event = asyncio.Event()
+    stop_events[experiment_id] = event
+    background_tasks.add_task(run_experiment, experiment_id, event)
 
     experiment.status = "running"
     db.commit()
