@@ -128,14 +128,6 @@ def _make_task(
         Task callable for Arize experiments.
     """
     import asyncio
-    import sys
-
-    sys.path.insert(
-        0,
-        str(
-            __import__("pathlib").Path(__file__).resolve().parents[4] / "agent" / "src"
-        ),
-    )
 
     def task(dataset_row: Any) -> dict[str, Any]:
         """Invoke the agent graph for a single dataset row."""
