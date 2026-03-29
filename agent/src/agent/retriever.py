@@ -156,55 +156,6 @@ async def _generate_query_variants(
     return variants[:n]
 
 
-async def _decompose_query(
-    session: aiohttp.ClientSession,
-    question: str,
-) -> list[str]:
-    """Decompose a complex question into focused sub-queries.
-
-    Breaks multi-faceted legal questions into simpler, independent aspects
-    that can each be searched separately. For simple questions, returns a
-    single-element list with just the original question.
-
-    Args:
-        session: Active aiohttp session.
-        question: Original user question.
-
-    Returns:
-        List of 1-3 focused sub-queries.
-    """
-    data = await _openai_post(
-        session,
-        "/v1/chat/completions",
-        {
-            "model": "gpt-4o-mini",
-            "messages": [
-                {
-                    "role": "system",
-                    "content": (
-                        "You are a legal query decomposition expert for Victorian (Australian) "
-                        "judicial bench books. Given a legal question, determine if it asks "
-                        "about multiple distinct legal aspects. If so, decompose it into 2-3 "
-                        "focused sub-queries, each targeting a single legal concept or "
-                        "procedure. If the question is already focused on a single aspect, "
-                        "return just that question.\n\n"
-                        "Rules:\n"
-                        "- Each sub-query should be independently searchable\n"
-                        "- Preserve specific legal terminology from the original\n"
-                        "- Sub-queries should target different passages/sections\n"
-                        "- Return ONLY the queries, one per line, no numbering or bullets"
-                    ),
-                },
-                {"role": "user", "content": question},
-            ],
-            "temperature": 0.0,
-            "max_tokens": 200,
-        },
-    )
-    text: str = data["choices"][0]["message"]["content"] or ""
-    sub_queries = [line.strip() for line in text.strip().split("\n") if line.strip()]
-    return sub_queries[:3]
-
 
 def _multi_rrf_fuse(
     result_lists: list[tuple[list[dict[str, Any]], float]],
