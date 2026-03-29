@@ -448,29 +448,20 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             )
 
             # Filter out sub-queries that are too similar to the original.
-            # If decomposition returned only the original query, skip it.
             unique_subs = [
                 sq for sq in sub_queries
                 if sq.lower().strip("?. ") != query.lower().strip("?. ")
             ]
 
-            # Generate HyDE, variant, and sub-query embeddings in parallel.
+            # Generate HyDE and variant embeddings (variants in parallel).
             hyde_emb_task = _generate_embedding(session, hyde_passage)
             variant_emb_tasks = [_generate_embedding(session, v) for v in variants]
-            sub_emb_tasks = [_generate_embedding(session, sq) for sq in unique_subs]
             all_emb_results = await asyncio.gather(
                 hyde_emb_task,
                 *variant_emb_tasks,
-                *sub_emb_tasks,
             )
             hyde_embedding: list[float] = all_emb_results[0]
-            n_variants = len(variants)
-            variant_embeddings: list[list[float]] = list(
-                all_emb_results[1:1 + n_variants]
-            )
-            sub_embeddings: list[list[float]] = list(
-                all_emb_results[1 + n_variants:]
-            )
+            variant_embeddings: list[list[float]] = list(all_emb_results[1:])
 
         # Step 2: Run all searches in parallel.
         # Exclude embedding vectors from _source to reduce response size.
@@ -480,10 +471,10 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             "_source": {"excludes": src_excludes},
             "query": {"knn": {"embedding": {"vector": query_embedding, "k": 100}}},
         }
-        bm25_body: dict[str, Any] = {
-            "size": 50,
-            "_source": {"excludes": src_excludes},
-            "query": {
+        # Build BM25 query: combine original query with decomposed
+        # sub-queries as bool/should clauses for broader keyword coverage.
+        bm25_should: list[dict[str, Any]] = [
+            {
                 "multi_match": {
                     "query": query,
                     "fields": [
@@ -494,6 +485,24 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
                     "type": "best_fields",
                 }
             },
+        ]
+        for sq in unique_subs:
+            bm25_should.append(
+                {
+                    "multi_match": {
+                        "query": sq,
+                        "fields": [
+                            "chunk^2.0",
+                            "metadata.title^3.0",
+                        ],
+                        "type": "best_fields",
+                    }
+                }
+            )
+        bm25_body: dict[str, Any] = {
+            "size": 50,
+            "_source": {"excludes": src_excludes},
+            "query": {"bool": {"should": bm25_should}},
         }
         hyde_knn_body: dict[str, Any] = {
             "size": 100,
@@ -522,15 +531,6 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             }
             for v_emb in variant_embeddings
         ]
-        sub_bodies: list[dict[str, Any]] = [
-            {
-                "size": 100,
-                "_source": {"excludes": src_excludes},
-                "query": {"knn": {"embedding": {"vector": s_emb, "k": 100}}},
-            }
-            for s_emb in sub_embeddings
-        ]
-
         search_tasks = [
             client.search(index=alias, body=knn_body),
             client.search(index=alias, body=bm25_body),
@@ -539,9 +539,6 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
         ]
         search_tasks.extend(
             client.search(index=alias, body=vb) for vb in variant_bodies
-        )
-        search_tasks.extend(
-            client.search(index=alias, body=sb) for sb in sub_bodies
         )
 
         search_results = await asyncio.gather(*search_tasks)
@@ -565,16 +562,9 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             (hyde_hits, 2.0),
             (hyde_bm25_hits, 1.0),
         ]
-        n_base = 4
         for i in range(len(variant_embeddings)):
-            v_hits: list[dict[str, Any]] = search_results[n_base + i]["hits"]["hits"]
+            v_hits: list[dict[str, Any]] = search_results[4 + i]["hits"]["hits"]
             result_lists.append((v_hits, 0.5))
-        n_after_variants = n_base + len(variant_embeddings)
-        for i in range(len(sub_embeddings)):
-            s_hits: list[dict[str, Any]] = search_results[
-                n_after_variants + i
-            ]["hits"]["hits"]
-            result_lists.append((s_hits, 0.5))
 
         fused = _multi_rrf_fuse(result_lists)
 
@@ -599,11 +589,11 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
 
         logger.info(
             "Hybrid retrieval: %d docs from %d signals "
-            "(%d variants, %d sub-queries)",
+            "(%d variants, %d BM25 sub-queries)",
             len(docs),
             len(result_lists),
             len(variant_embeddings),
-            len(sub_embeddings),
+            len(unique_subs),
         )
 
     finally:
