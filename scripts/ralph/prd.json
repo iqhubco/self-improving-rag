@@ -849,6 +849,32 @@
         "Agent quality checks pass (mypy, ruff)",
         "Re-run Arize experiment and show Recall@5 improvement over 66% baseline"
       ]
+    },
+    {
+      "id": "story-auto-20260330-04",
+      "title": "LLM-based passage reranking with legal-specific prompt",
+      "passes": false,
+      "priority": 0,
+      "description": "Auto-generated from experiment ralph-story-auto-20260330-03-v4. Recall@5 is 68%. Near-miss failures (right section, wrong passage) remain dominant. Previous LLM reranking was 'too generic'. Use GPT-4o-mini with a legal-domain-specific prompt to rerank the top 20 deduped candidates, scoring each passage's relevance to the query in the context of Victorian law. The prompt should specifically ask whether the passage directly addresses the legal question asked.",
+      "acceptanceCriteria": [
+        "Implement LLM-based pointwise passage scoring in agent retriever after dedup",
+        "Use a legal-specific prompt that evaluates passage relevance to the query",
+        "Agent quality checks pass (mypy, ruff)",
+        "Re-run Arize experiment and show Recall@5 improvement over 68% baseline"
+      ]
+    },
+    {
+      "id": "story-auto-20260330-05",
+      "title": "Query decomposition for multi-faceted legal questions",
+      "passes": false,
+      "priority": 1,
+      "description": "Auto-generated from experiment ralph-story-auto-20260330-03-v4. Recall@5 is 68%. Some failures may involve complex multi-faceted questions where a single query embedding misses the relevant passage. Decompose complex questions into sub-queries, run each independently, and merge results. This complements the existing multi-query variant approach by focusing on structural decomposition rather than rephrasing.",
+      "acceptanceCriteria": [
+        "Implement query decomposition in agent retriever for complex legal questions",
+        "Decomposed sub-queries each contribute to RRF fusion",
+        "Agent quality checks pass (mypy, ruff)",
+        "Re-run Arize experiment and show Recall@5 improvement over 68% baseline"
+      ]
     }
   ]
 }

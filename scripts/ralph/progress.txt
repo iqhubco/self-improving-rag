@@ -939,7 +939,7 @@ Started: Sun Mar 29 12:10:56 KST 2026
 - Also added `_source_excludes: ["embedding"]` to all search queries to reduce data transfer
 - Files changed: agent/src/agent/retriever.py
 - Arize experiments: ralph-story-auto-20260330-03 (ColBERT, 0% — BROKEN), ralph-story-auto-20260330-03-v2 (cosine smart dedup, 67%), ralph-story-auto-20260330-03-v3 (query kNN dedup, 65%), ralph-story-auto-20260330-03-v4 (HyDE kNN dedup, 68%)
-- New stories added: TBD (need to analyze failures)
+- New stories added: story-auto-20260330-04 (LLM passage reranking), story-auto-20260330-05 (query decomposition)
 - **Learnings for future iterations:**
   - ColBERT via `AutoModel.from_pretrained("colbert-ir/colbertv2.0")` DOES NOT WORK — the projection layer is an UNEXPECTED key, not loaded, giving meaningless token embeddings and 0% recall
   - Using original query kNN scores for dedup double-counts what's already in RRF — use HyDE scores instead for a complementary signal
