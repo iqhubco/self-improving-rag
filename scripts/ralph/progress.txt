@@ -596,3 +596,15 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Cleanup is non-fatal by design — wrapped in try/except so a cleanup failure doesn't abort the experiment loop
   - Index naming convention `{experiment_id}_iter_{n}` makes pattern-based listing straightforward
 ---
+
+## 2026-03-29 - US-034
+- Made agent importable without Arize env vars by guarding the instrumentation import in `__init__.py`
+- `agent/__init__.py` now checks `ARIZE_SPACE_ID` and `ARIZE_API_KEY` before importing `agent.instrumentation`
+- `agent/instrumentation.py` already had the guard (checks env vars before calling `register()`) — no changes needed there
+- Verified: `from agent.config import AgentConfig` and `from agent.graph import graph` both work without Arize env vars
+- Verified: tracing still initializes correctly when Arize env vars ARE set
+- Files changed: `agent/src/agent/__init__.py`
+- **Learnings for future iterations:**
+  - The instrumentation module already had a guard — the issue was only in `__init__.py` doing an unconditional import
+  - Double-guard pattern (both `__init__.py` and `instrumentation.py`) ensures safe imports from any entry point
+---

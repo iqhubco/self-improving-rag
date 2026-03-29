@@ -587,7 +587,7 @@
         "Typecheck passes"
       ],
       "priority": 34,
-      "passes": false,
+      "passes": true,
       "notes": "Currently agent/__init__.py unconditionally imports agent.instrumentation which calls arize.otel.register() at module level. This crashes with ValueError if ARIZE_SPACE_ID is missing. The orchestrator imports agent.config in loop.py and hits this crash."
     },
     {
