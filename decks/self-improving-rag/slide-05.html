@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <title>Product View</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 720px;
+      height: 405px;
+      overflow: hidden;
+      font-family: 'Manrope', sans-serif;
+      background: #0b1120;
+      color: #f9fafb;
+    }
+    .slide {
+      width: 100%;
+      height: 100%;
+      padding: 22px 24px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .header, .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .header p, .footer p {
+      font-size: 11px;
+      color: rgba(255,255,255,0.62);
+    }
+    .tag {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #7dd3fc;
+    }
+    h1 {
+      margin-top: 8px;
+      font-size: 24px;
+      line-height: 1.22;
+      letter-spacing: -0.04em;
+      max-width: 520px;
+      padding-bottom: 4px;
+    }
+    .frame {
+      flex: 1;
+      border-radius: 22px;
+      overflow: hidden;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.28);
+    }
+    .frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .footer {
+      padding-top: 8px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+    }
+  </style>
+</head>
+<body>
+  <main class="slide">
+    <div class="header">
+      <div>
+        <p class="tag">Product Proof</p>
+        <h1>The product makes each optimization run visible from one focused dashboard.</h1>
+      </div>
+      <p>05</p>
+    </div>
+
+    <div class="frame">
+      <img src="./assets/us-003-dashboard.png" alt="Dashboard showing iteration metrics for a legal RAG experiment">
+    </div>
+
+    <div class="footer">
+      <p>Dashboard proof: one screen shows the run, the evaluator, and the quality movement</p>
+      <p>self-improving-rag</p>
+    </div>
+  </main>
+</body>
+</html>

@@ -9,6 +9,7 @@ readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = [
+    "arize>=8.8.0",
     "arize-otel>=0.11.0",
     "langgraph>=1.0.0",
     "openinference-instrumentation-langchain>=0.1.61",

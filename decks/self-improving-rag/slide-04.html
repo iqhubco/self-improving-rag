@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <title>Ralph Capability</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 720px;
+      height: 405px;
+      overflow: hidden;
+      font-family: 'Manrope', sans-serif;
+      background: linear-gradient(160deg, #0f172a 0%, #111827 48%, #1f2937 100%);
+      color: #f9fafb;
+    }
+    .slide {
+      width: 100%;
+      height: 100%;
+      padding: 26px 30px 22px;
+      display: flex;
+      flex-direction: column;
+    }
+    .header, .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .header p, .footer p {
+      font-size: 11px;
+      color: rgba(255,255,255,0.56);
+    }
+    .tag {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #93c5fd;
+    }
+    h1 {
+      margin-top: 8px;
+      font-size: 24px;
+      line-height: 1.22;
+      letter-spacing: -0.04em;
+      max-width: 520px;
+      padding-bottom: 4px;
+    }
+    .layout {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: 1.02fr 0.98fr;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+    }
+    .quote {
+      border-radius: 22px;
+      padding: 18px;
+      background: linear-gradient(180deg, rgba(59,130,246,0.18) 0%, rgba(255,255,255,0.05) 100%);
+      border: 1px solid rgba(147, 197, 253, 0.18);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .quote p {
+      font-size: 17px;
+      line-height: 1.34;
+      letter-spacing: -0.02em;
+      font-weight: 700;
+    }
+    .quote .small {
+      font-size: 12px;
+      line-height: 1.45;
+      color: rgba(255,255,255,0.68);
+      font-weight: 500;
+    }
+    .cards {
+      display: grid;
+      gap: 10px;
+    }
+    .card {
+      border-radius: 18px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      padding: 14px;
+    }
+    .card h2 {
+      margin-bottom: 8px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #93c5fd;
+    }
+    .card p, .card li {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #e5e7eb;
+    }
+    .card ul {
+      margin-left: 16px;
+    }
+    .footer {
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+  </style>
+</head>
+<body>
+  <main class="slide">
+    <div class="header">
+      <div>
+        <p class="tag">Ralph Capability</p>
+        <h1>We used Ralph as a rapid engineering loop, not just a shortcut.</h1>
+      </div>
+      <p>04</p>
+    </div>
+
+    <section class="layout">
+      <article class="quote">
+        <p>
+          Rapid code-test-fix loops with AI agents shaped both how we built the project and how
+          the product itself behaves.
+        </p>
+        <p class="small">
+          The same discipline we used as a team, continuous evaluation followed by the next code
+          change, is the core thesis of the product.
+        </p>
+      </article>
+
+      <div class="cards">
+        <section class="card">
+          <h2>AI Stack</h2>
+          <p>Claude Code, Opus 4.6, and OpenSearch</p>
+        </section>
+        <section class="card">
+          <h2>Shipping Method</h2>
+          <p>Short feedback cycles with an immediate fix after each weak result</p>
+        </section>
+        <section class="card">
+          <h2>Signal of Seriousness</h2>
+          <p>Agents stayed in the loop until behavior improved, not just until code existed</p>
+        </section>
+      </div>
+    </section>
+
+    <div class="footer">
+      <p>Ralph story: evaluation feedback drove implementation</p>
+      <p>self-improving-rag</p>
+    </div>
+  </main>
+</body>
+</html>

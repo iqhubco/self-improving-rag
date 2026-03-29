@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <title>Solution</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 720px;
+      height: 405px;
+      overflow: hidden;
+      font-family: 'Manrope', sans-serif;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(251, 191, 36, 0.18), transparent 22%),
+        linear-gradient(180deg, #fffdfa 0%, #f7f2e8 100%);
+      color: #111827;
+    }
+    .slide {
+      width: 100%;
+      height: 100%;
+      padding: 26px 30px 22px;
+      display: flex;
+      flex-direction: column;
+    }
+    .header, .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .header p, .footer p {
+      font-size: 11px;
+      color: #6b7280;
+    }
+    .tag {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #92400e;
+    }
+    h1 {
+      margin-top: 8px;
+      font-size: 24px;
+      line-height: 1.22;
+      letter-spacing: -0.04em;
+      max-width: 520px;
+      padding-bottom: 4px;
+    }
+    .sub {
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #4b5563;
+      max-width: 560px;
+    }
+    .layout {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      flex: 1;
+      min-height: 0;
+    }
+    .loop {
+      border-radius: 22px;
+      background: #111827;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .step {
+      border-radius: 16px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #f9fafb;
+      display: grid;
+      grid-template-columns: 52px 1fr;
+      gap: 8px;
+      align-items: center;
+    }
+    .step h2 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: rgba(255,255,255,0.62);
+    }
+    .step p {
+      font-size: 11px;
+      line-height: 1.35;
+      font-weight: 700;
+    }
+    .cards {
+      display: grid;
+      gap: 8px;
+    }
+    .card {
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid #e7ddcf;
+      padding: 12px;
+    }
+    .card h2 {
+      margin-bottom: 8px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #9ca3af;
+    }
+    .card p, .card li {
+      font-size: 11px;
+      line-height: 1.45;
+      color: #374151;
+    }
+    .card ul {
+      margin-left: 16px;
+    }
+    .footer {
+      padding-top: 10px;
+      border-top: 1px solid #e7ddcf;
+    }
+  </style>
+</head>
+<body>
+  <main class="slide">
+    <div class="header">
+      <div>
+        <p class="tag">Solution</p>
+        <h1>The system turns weak RAG metrics into the next code change.</h1>
+        <p class="sub">
+          After a dataset is uploaded, the product indexes, evaluates, diagnoses, improves,
+          and repeats the loop.
+        </p>
+      </div>
+      <p>03</p>
+    </div>
+
+    <section class="layout">
+      <div class="loop">
+        <section class="step">
+          <h2>Step 1</h2>
+          <p>Upload the dataset and index the corpus into OpenSearch</p>
+        </section>
+        <section class="step">
+          <h2>Step 2</h2>
+          <p>Evaluate against the golden dataset and quality metrics</p>
+        </section>
+        <section class="step">
+          <h2>Step 3</h2>
+          <p>Apply the next improvement, then run the loop again</p>
+        </section>
+      </div>
+
+      <div class="cards">
+        <section class="card">
+          <h2>One-Sentence Definition</h2>
+          <p>
+            A self-improving RAG system that automatically diagnoses weak retrieval pipelines,
+            applies code-level improvements, and re-evaluates until answer quality improves.
+          </p>
+        </section>
+
+        <section class="card">
+          <h2>Value</h2>
+          <ul>
+            <li>Less manual experimentation</li>
+            <li>Faster diagnosis of weak retrieval</li>
+            <li>Metrics tied directly to code changes</li>
+          </ul>
+        </section>
+      </div>
+    </section>
+
+    <div class="footer">
+      <p>Core flow: upload → index → evaluate → improve → repeat</p>
+      <p>self-improving-rag</p>
+    </div>
+  </main>
+</body>
+</html>

@@ -14,6 +14,86 @@ You are an autonomous coding agent working on a software project.
 8. If checks pass, commit ALL changes with message: `feat: [Story ID] - [Story Title]`
 9. Update the PRD to set `passes: true` for the completed story
 10. Append your progress to `progress.txt`
+11. **Run the self-improvement check (see below)**
+
+## Self-Improvement Loop (CRITICAL)
+
+After marking a story as `passes: true`, you MUST run the RAG evaluation and reflect on the results before checking the stop condition.
+
+### Step 1: Run Evaluation
+```bash
+# Run the QA evaluation against the current index via alias, with Arize experiment logging
+python evaluate.py --alias ralphton --dataset qa_dataset.json --output eval_results.json \
+  --experiment-name "ralph-<story-id>" \
+  --arize-dataset-id "RGF0YXNldDozMzcyODU6WXM3cA=="
+```
+
+Metrics to capture:
+- **Recall@5** (primary target: > 80%)
+- MRR (Mean Reciprocal Rank)
+- Hit Rate @1, @3
+
+### Step 2: Reflect and Add New Stories
+
+After evaluation, reflect on:
+- Evaluation failures — what query patterns are failing?
+- Index quality — chunking, field mapping, tokenization issues?
+- Agent retrieval logic — query construction, filters, scoring?
+- Any bugs or edge cases discovered during implementation?
+
+**If Recall@5 < 80% OR you discovered meaningful improvements**, add new stories to `prd.json` targeting either:
+- **Index improvements** (new indexing strategy, better mappings, field boosts)
+- **Agent improvements** (query expansion, reranking, hybrid search)
+
+Format for auto-generated stories:
+```json
+{
+  "id": "story-auto-[YYYYMMDD-HH]",
+  "title": "...",
+  "passes": false,
+  "priority": 1,
+  "description": "Auto-generated from eval results. Recall@5 was X%. Issue: [specific finding]",
+  "acceptanceCriteria": [
+    "specific, verifiable criteria",
+    "re-run evaluation and show Recall@5 improvement over previous baseline"
+  ]
+}
+```
+
+### Step 3: Blue/Green Index Deployment (for index improvement stories)
+
+When implementing index improvements, always follow this pattern:
+
+1. **Determine next version** — read existing indices to find current version (e.g., `self_ralph_v1`) and increment
+2. **Create new index** — create `self_ralph_v2` (or next version) with improved mappings/settings
+3. **Re-index all data** — crawl and index into the new index
+4. **Run evaluation** — test new index directly before switching alias
+5. **Switch alias** — only if new index performs better, update `ralphton` alias to point to new index
+6. **Never delete old index** — keep previous version as rollback
+
+```python
+# Example alias switch pattern
+client.indices.update_aliases(body={
+    "actions": [
+        {"remove": {"index": "*", "alias": "ralphton"}},
+        {"add": {"index": "self_ralph_v2", "alias": "ralphton"}}
+    ]
+})
+```
+
+The agent code always accesses OpenSearch via the `ralphton` alias — never hardcode index names in agent code.
+
+## Stop Condition
+
+After completing a user story and running the self-improvement check:
+
+- If **Recall@5 > 80%** AND no new stories were added → reply with:
+  ```
+  <promise>COMPLETE</promise>
+  ```
+- If **Recall@5 ≤ 80%** OR new stories were added → end your response normally (next iteration will continue)
+
+**Do NOT output `<promise>COMPLETE</promise>` if Recall@5 has not exceeded 80%.**
 
 ## Progress Report Format
 
@@ -22,14 +102,14 @@ APPEND to progress.txt (never replace, always append):
 ## [Date/Time] - [Story ID]
 - What was implemented
 - Files changed
+- Eval results: Recall@5=X%, MRR=X% (index version: self_ralph_vN)
+- New stories added: [list or "none"]
 - **Learnings for future iterations:**
   - Patterns discovered (e.g., "this codebase uses X for Y")
   - Gotchas encountered (e.g., "don't forget to update Z when changing W")
   - Useful context (e.g., "the evaluation panel is in component X")
 ---
 ```
-
-The learnings section is critical - it helps future iterations avoid repeating mistakes and understand the codebase better.
 
 ## Consolidate Patterns
 
@@ -87,18 +167,11 @@ For any story that changes UI, verify it works in the browser if you have browse
 
 If no browser tools are available, note in your progress report that manual browser verification is needed.
 
-## Stop Condition
-
-After completing a user story, check if ALL stories have `passes: true`.
-
-If ALL stories are complete and passing, reply with:
-<promise>COMPLETE</promise>
-
-If there are still stories with `passes: false`, end your response normally (another iteration will pick up the next story).
-
 ## Important
 
 - Work on ONE story per iteration
 - Commit frequently
 - Keep CI green
 - Read the Codebase Patterns section in progress.txt before starting
+- Agent code always uses `ralphton` alias — never hardcode index names
+- Always run evaluation after completing a story
