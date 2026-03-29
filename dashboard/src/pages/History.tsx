@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
-import { mockExperiments } from '../mockData';
 import type { ExperimentStatus } from '../mockData';
+import { useExperiments } from '../hooks/useExperiments';
 
 const statusColors: Record<ExperimentStatus, string> = {
   Indexing: 'bg-blue-100 text-blue-800',
@@ -12,6 +12,15 @@ const statusColors: Record<ExperimentStatus, string> = {
 
 export default function History() {
   const navigate = useNavigate();
+  const { experiments, loading, error } = useExperiments();
+
+  if (loading && experiments.length === 0) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+        <p className="text-gray-500">Loading experiments...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -27,6 +36,12 @@ export default function History() {
             New Experiment
           </button>
         </div>
+
+        {error && (
+          <div className="mb-4 rounded-md bg-yellow-50 border border-yellow-200 px-4 py-2 text-sm text-yellow-800">
+            {error}
+          </div>
+        )}
 
         <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
           <table className="min-w-full divide-y divide-gray-200">
@@ -59,7 +74,7 @@ export default function History() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
-              {mockExperiments.map((exp) => {
+              {experiments.map((exp) => {
                 const finalMetrics =
                   exp.iterations[exp.iterations.length - 1]?.metrics;
 

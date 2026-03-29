@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { mockExperiment } from '../mockData';
 import type { ExperimentStatus } from '../mockData';
 import MetricsTab from '../components/MetricsTab';
 import IterationsTab from '../components/IterationsTab';
 import ConfigTab from '../components/ConfigTab';
+import { useExperimentStore } from '../store/experimentStore';
+import { useExperimentPolling } from '../hooks/useExperimentPolling';
 
 const statusColors: Record<ExperimentStatus, string> = {
   Indexing: 'bg-blue-100 text-blue-800',
@@ -20,9 +21,28 @@ export default function ExperimentDashboard() {
   const { id } = useParams<{ id: string }>();
   const [activeTab, setActiveTab] = useState<Tab>('Metrics');
 
-  const experiment = mockExperiment;
+  useExperimentPolling(id);
+  const experiment = useExperimentStore((s) => s.currentExperiment);
+  const loading = useExperimentStore((s) => s.loading);
+  const stopExperiment = useExperimentStore((s) => s.stopExperiment);
 
   const tabs: Tab[] = ['Metrics', 'Iterations', 'Config'];
+
+  if (loading && !experiment) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+        <p className="text-gray-500">Loading experiment...</p>
+      </div>
+    );
+  }
+
+  if (!experiment) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gray-50">
+        <p className="text-gray-500">Experiment not found.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -48,7 +68,7 @@ export default function ExperimentDashboard() {
               experiment.status === 'Complete' ||
               experiment.status === 'Stopped'
             }
-            onClick={() => console.log('Stop experiment', id)}
+            onClick={() => id && void stopExperiment(id)}
           >
             Stop
           </button>
