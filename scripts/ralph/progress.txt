@@ -54,6 +54,8 @@ Started: Sun Mar 29 12:10:56 KST 2026
 - LLM-as-judge: use `urllib.request` direct to OpenAI API for lightweight sync calls (no langchain/openai SDK dependency in orchestrator)
 - Arize `datasets.create()` requires `space=` (space ID/name from `ARIZE_SPACE_ID` env var) and `examples=` (list of dicts or DataFrame)
 - Experiment model has `dataset_id` column — set during creation via `upload_qa_dataset()` in `evaluation/dataset.py`
+- Improvement module: `orchestrator/src/orchestrator/improvement/` — `diagnoser.py` classifies failure modes via Claude Sonnet (Anthropic Messages API)
+- Anthropic API via `urllib.request`: POST to `https://api.anthropic.com/v1/messages`, `x-api-key` header, response in `data["content"][0]["text"]`
 ---
 
 ## 2026-03-29 - US-001
@@ -498,4 +500,22 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Evaluators module exports ALL_EVALUATORS list — runner imports it for experiments.run(evaluators=...)
   - EVALUATOR_COLUMN_MAP in metrics.py maps function names to Metrics field names — keeps column naming convention centralized
   - runner.py imports _extract_answer from evaluators (used by _extract_failures) — keep helper visibility in mind when splitting modules
+---
+
+## 2026-03-29 - US-028
+- Implemented improvement diagnoser in `orchestrator/src/orchestrator/improvement/diagnoser.py`
+- `FailureMode` enum with 6 values: retrieval_miss, ranking_miss, chunking_problem, generation_error, query_mismatch, mixed
+- `Diagnosis` dataclass with failure_mode, evidence, confidence + to_dict/from_dict serialization
+- `diagnose(index_config, agent_config, metrics, failures, history, iteration_number)` sends structured prompt to Claude Sonnet via Anthropic Messages API
+- Prompt includes diagnosis-to-action mapping table as guidance for the LLM
+- Uses `urllib.request` direct to Anthropic API (same lightweight pattern as evaluators' LLM judge calls)
+- Graceful fallback: returns `FailureMode.MIXED` with confidence 0.0 if LLM call fails
+- Helper functions: `_format_failures()` (up to 5 sample cases), `_format_history()` (prior iterations)
+- Files created: `orchestrator/src/orchestrator/improvement/__init__.py`, `orchestrator/src/orchestrator/improvement/diagnoser.py`
+- **Learnings for future iterations:**
+  - Anthropic Messages API: POST to `https://api.anthropic.com/v1/messages` with `x-api-key` header, `anthropic-version: 2023-06-01`, model `claude-sonnet-4-6-20250514`
+  - Response format: `data["content"][0]["text"]` (not `choices[0].message.content` like OpenAI)
+  - Claude doesn't have native JSON mode — strip markdown code fences from response before parsing
+  - `urllib.request` pattern works for both OpenAI and Anthropic APIs — keeps orchestrator dependency-light
+  - Improvement module lives at `orchestrator/src/orchestrator/improvement/` — parallel to `evaluation/`
 ---
