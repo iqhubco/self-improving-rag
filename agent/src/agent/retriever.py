@@ -117,7 +117,7 @@ async def _generate_hyde_passage(
 async def _generate_query_variants(
     session: aiohttp.ClientSession,
     question: str,
-    n: int = 2,
+    n: int = 3,
 ) -> list[str]:
     """Generate alternative phrasings of a question using GPT-4o-mini.
 
@@ -436,22 +436,12 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             query_emb_task = _generate_embedding(session, query)
             hyde_passage_task = _generate_hyde_passage(session, query)
             variants_task = _generate_query_variants(session, query)
-            decompose_task = _decompose_query(session, query)
 
-            query_embedding, hyde_passage, variants, sub_queries = (
-                await asyncio.gather(
-                    query_emb_task,
-                    hyde_passage_task,
-                    variants_task,
-                    decompose_task,
-                )
+            query_embedding, hyde_passage, variants = await asyncio.gather(
+                query_emb_task,
+                hyde_passage_task,
+                variants_task,
             )
-
-            # Filter out sub-queries that are too similar to the original.
-            unique_subs = [
-                sq for sq in sub_queries
-                if sq.lower().strip("?. ") != query.lower().strip("?. ")
-            ]
 
             # Generate HyDE and variant embeddings (variants in parallel).
             hyde_emb_task = _generate_embedding(session, hyde_passage)
@@ -471,10 +461,10 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             "_source": {"excludes": src_excludes},
             "query": {"knn": {"embedding": {"vector": query_embedding, "k": 100}}},
         }
-        # Build BM25 query: combine original query with decomposed
-        # sub-queries as bool/should clauses for broader keyword coverage.
-        bm25_should: list[dict[str, Any]] = [
-            {
+        bm25_body: dict[str, Any] = {
+            "size": 50,
+            "_source": {"excludes": src_excludes},
+            "query": {
                 "multi_match": {
                     "query": query,
                     "fields": [
@@ -485,24 +475,6 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
                     "type": "best_fields",
                 }
             },
-        ]
-        for sq in unique_subs:
-            bm25_should.append(
-                {
-                    "multi_match": {
-                        "query": sq,
-                        "fields": [
-                            "chunk^2.0",
-                            "metadata.title^3.0",
-                        ],
-                        "type": "best_fields",
-                    }
-                }
-            )
-        bm25_body: dict[str, Any] = {
-            "size": 50,
-            "_source": {"excludes": src_excludes},
-            "query": {"bool": {"should": bm25_should}},
         }
         hyde_knn_body: dict[str, Any] = {
             "size": 100,
@@ -569,8 +541,10 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
         fused = _multi_rrf_fuse(result_lists)
 
         # Step 4: Deduplicate by source (smart selection via HyDE score).
+        # Use limit=30 to give the LLM reranker a larger candidate pool,
+        # improving recall for near-miss cases (right section, wrong passage).
         deduped = _dedup_by_source(
-            fused, limit=20, knn_scores=hyde_knn_scores,
+            fused, limit=30, knn_scores=hyde_knn_scores,
         )
 
         # Step 5: LLM rerank with legal-specific prompt.
@@ -588,12 +562,9 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             )
 
         logger.info(
-            "Hybrid retrieval: %d docs from %d signals "
-            "(%d variants, %d BM25 sub-queries)",
+            "Hybrid retrieval: %d docs from %d search signals",
             len(docs),
             len(result_lists),
-            len(variant_embeddings),
-            len(unique_subs),
         )
 
     finally:
