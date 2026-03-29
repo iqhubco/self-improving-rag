@@ -727,15 +727,31 @@
     },
     {
       "id": "story-auto-20260329-05",
-      "title": "Improve search ranking with expanded candidate pool and relaxed dedup",
+      "title": "Add HyDE multi-signal search to improve retrieval ranking",
+      "passes": true,
+      "priority": 1,
+      "description": "Auto-generated from eval results. Recall@5 was 56%. Tried RRF tuning (k=30), dedup relaxation, BM25 weight boosting, larger chunks (800-char) — none improved recall. Root cause: scenario-based queries are semantically distant from bench book passages. Solution: HyDE (Hypothetical Document Embedding) generates a passage-like answer first, embeds it, and fuses 3 signals (query kNN + HyDE kNN + BM25) via multi-list RRF.",
+      "acceptanceCriteria": [
+        "Add _generate_hyde_passage() using gpt-4o-mini to generate hypothetical bench book passage",
+        "Add _multi_rrf_fuse() supporting N weighted result lists",
+        "Modify _hybrid_search() to accept optional hyde_embedding and fuse 3 signals",
+        "Add --hyde CLI flag to evaluate.py",
+        "Re-run evaluation and show Recall@5 improvement over 56% baseline",
+        "Print before/after metrics in progress.txt"
+      ]
+    },
+    {
+      "id": "story-auto-20260329-06",
+      "title": "Add cross-encoder reranking to evaluation search pipeline",
       "passes": false,
       "priority": 1,
-      "description": "Auto-generated from eval results. Recall@5 is 56% on self_ralph_v1. Analysis: 28/50 failures are near-misses where the right SECTION is retrieved but the wrong PASSAGE from that section ranks higher. This is a ranking/dedup problem. The source-level dedup in evaluate.py discards valid hits from the same source too aggressively. Also, increasing top_k return count and tuning RRF k parameter could help push correct passages above near-miss siblings.",
+      "description": "Auto-generated from eval results. Recall@5 is 58% with HyDE. 17/42 failures are near-misses (right section, wrong chunk). Cross-encoder reranking over a larger candidate pool can re-score passages with full query-passage attention, fixing ranking errors that embedding similarity alone cannot resolve.",
       "acceptanceCriteria": [
-        "Increase _hybrid_search top_k from 10 to 20 to return more candidates",
-        "Relax source dedup: allow up to 2 chunks per source in results (instead of 1)",
-        "Tune RRF k parameter (try k=30 instead of k=60 to give stronger weight to top ranks)",
-        "Re-run evaluation and show Recall@5 improvement over 56% baseline",
+        "Add cross-encoder reranking step in _hybrid_search using sentence-transformers CrossEncoder",
+        "Retrieve top-20 candidates from multi-RRF fusion, then rerank to top-10 with cross-encoder",
+        "Use cross-encoder/ms-marco-MiniLM-L-6-v2 model (already in agent dependencies)",
+        "Add --rerank CLI flag to evaluate.py",
+        "Re-run evaluation with --hyde --rerank and show Recall@5 improvement over 58% baseline",
         "Print before/after metrics in progress.txt"
       ]
     }

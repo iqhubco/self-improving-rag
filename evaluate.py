@@ -36,34 +36,56 @@ def _generate_embedding(text: str) -> list[float]:
     return resp.data[0].embedding
 
 
-def _rrf_fuse(
-    knn_hits: list[dict[str, Any]],
-    bm25_hits: list[dict[str, Any]],
+def _generate_hyde_passage(question: str) -> str:
+    """Generate a hypothetical passage that would answer the question."""
+    client = _get_openai_client()
+    resp = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are a Victorian bench book passage generator. "
+                    "Given a legal question, write a short passage (2-3 sentences) "
+                    "that would appear in a judicial bench book and directly answer "
+                    "the question. Use formal legal language. Do not include the "
+                    "question itself."
+                ),
+            },
+            {"role": "user", "content": question},
+        ],
+        temperature=0.0,
+        max_tokens=150,
+    )
+    return resp.choices[0].message.content or ""
+
+
+def _multi_rrf_fuse(
+    result_lists: list[tuple[list[dict[str, Any]], float]],
     k: int = 60,
-    knn_weight: float = 2.0,
-    bm25_weight: float = 1.0,
 ) -> list[dict[str, Any]]:
-    """Fuse two result lists using weighted Reciprocal Rank Fusion."""
+    """Fuse multiple result lists using weighted RRF."""
     scores: dict[str, float] = {}
     hit_map: dict[str, dict[str, Any]] = {}
 
-    for rank, hit in enumerate(knn_hits):
-        doc_id: str = hit["_id"]
-        scores[doc_id] = scores.get(doc_id, 0.0) + knn_weight / (k + rank + 1)
-        hit_map[doc_id] = hit
-
-    for rank, hit in enumerate(bm25_hits):
-        doc_id = hit["_id"]
-        scores[doc_id] = scores.get(doc_id, 0.0) + bm25_weight / (k + rank + 1)
-        if doc_id not in hit_map:
-            hit_map[doc_id] = hit
+    for hits, weight in result_lists:
+        for rank, hit in enumerate(hits):
+            doc_id: str = hit["_id"]
+            scores[doc_id] = scores.get(doc_id, 0.0) + weight / (k + rank + 1)
+            if doc_id not in hit_map:
+                hit_map[doc_id] = hit
 
     sorted_ids = sorted(scores, key=lambda d: scores[d], reverse=True)
     return [hit_map[doc_id] for doc_id in sorted_ids]
 
 
 def _hybrid_search(
-    client: Any, alias: str, query: str, embedding: list[float], top_k: int = 10
+    client: Any,
+    alias: str,
+    query: str,
+    embedding: list[float],
+    top_k: int = 10,
+    hyde_embedding: list[float] | None = None,
 ) -> list[dict[str, Any]]:
     """Run hybrid BM25 + kNN search, fuse with RRF, deduplicate by source."""
     knn_body: dict[str, Any] = {
@@ -88,7 +110,20 @@ def _hybrid_search(
     knn_resp = client.search(index=alias, body=knn_body)
     bm25_resp = client.search(index=alias, body=bm25_body)
 
-    fused = _rrf_fuse(knn_resp["hits"]["hits"], bm25_resp["hits"]["hits"])
+    result_lists: list[tuple[list[dict[str, Any]], float]] = [
+        (knn_resp["hits"]["hits"], 2.0),
+        (bm25_resp["hits"]["hits"], 1.0),
+    ]
+
+    if hyde_embedding is not None:
+        hyde_knn_body: dict[str, Any] = {
+            "size": 100,
+            "query": {"knn": {"embedding": {"vector": hyde_embedding, "k": 100}}},
+        }
+        hyde_resp = client.search(index=alias, body=hyde_knn_body)
+        result_lists.append((hyde_resp["hits"]["hits"], 2.0))
+
+    fused = _multi_rrf_fuse(result_lists)
 
     seen: set[str] = set()
     results: list[dict[str, Any]] = []
@@ -131,7 +166,7 @@ def _load_env() -> None:
 
 
 def evaluate(
-    alias: str, dataset_path: str, output_path: str
+    alias: str, dataset_path: str, output_path: str, use_hyde: bool = False
 ) -> dict[str, Any]:
     """Run retrieval evaluation and return metrics dict."""
     from opensearchpy import OpenSearch
@@ -158,7 +193,13 @@ def evaluate(
             relevant_id = qa["relevant_passage_id"]
 
             embedding = _generate_embedding(question)
-            results = _hybrid_search(client, alias, question, embedding)
+            hyde_emb = None
+            if use_hyde:
+                hyde_passage = _generate_hyde_passage(question)
+                hyde_emb = _generate_embedding(hyde_passage)
+            results = _hybrid_search(
+                client, alias, question, embedding, hyde_embedding=hyde_emb
+            )
 
             sources = [
                 hit["_source"].get("metadata", {}).get("source", "")
@@ -251,7 +292,11 @@ def _create_arize_experiment(
     def task(dataset_row: dict[str, Any]) -> dict[str, Any]:
         question = dataset_row.get("question", "")
         embedding = _generate_embedding(question)
-        results = _hybrid_search(os_client, alias, question, embedding)
+        hyde_passage = _generate_hyde_passage(question)
+        hyde_emb = _generate_embedding(hyde_passage)
+        results = _hybrid_search(
+            os_client, alias, question, embedding, hyde_embedding=hyde_emb
+        )
         sources = [
             hit["_source"].get("metadata", {}).get("source", "")
             for hit in results
@@ -332,6 +377,10 @@ def main() -> None:
     parser.add_argument(
         "--arize-dataset-id", help="Arize dataset ID to create experiment against"
     )
+    parser.add_argument(
+        "--hyde", action="store_true",
+        help="Use HyDE (hypothetical document embedding) for queries",
+    )
     args = parser.parse_args()
 
     _load_env()
@@ -343,7 +392,9 @@ def main() -> None:
 
     print(f"Evaluating against alias: {args.alias}")
     print(f"Dataset: {args.dataset}")
-    metrics = evaluate(args.alias, args.dataset, args.output)
+    if args.hyde:
+        print("Using HyDE (hypothetical document embedding)")
+    metrics = evaluate(args.alias, args.dataset, args.output, use_hyde=args.hyde)
 
     print("\n=== Evaluation Results ===")
     print(f"  Recall@1:     {metrics['recall_at_1']:.1%}")

@@ -1,11 +1,11 @@
 {
   "metrics": {
-    "recall_at_1": 0.25,
-    "recall_at_3": 0.41,
-    "recall_at_5": 0.56,
-    "mrr": 0.3600515873015873,
-    "hit_rate_at_1": 0.25,
-    "hit_rate_at_3": 0.41,
+    "recall_at_1": 0.23,
+    "recall_at_3": 0.5,
+    "recall_at_5": 0.58,
+    "mrr": 0.3726349206349207,
+    "hit_rate_at_1": 0.23,
+    "hit_rate_at_3": 0.5,
     "total_questions": 100
   },
   "details": [
@@ -14,32 +14,32 @@
       "question": "Bob and Ted are close friends. Ted is on trial for drug offences, and Bob has been selected as a juror in Ted\u2019s case. Is the judge required to excuse Bob from serving on the jury?",
       "relevant_passage_id": "1.2-c2-s2",
       "retrieved_sources": [
-        "1.2-c2-s2",
-        "1.11-c8-s1",
-        "1.5.1-c5-s1",
         "1.2.1-c3-s1",
-        "1.5.1-c5-s2"
+        "1.2-c2-s2",
+        "1.2.1-c1-s1",
+        "1.11-c8-s1",
+        "1.5.1-c5-s1"
       ],
-      "hit_at_1": true,
+      "hit_at_1": false,
       "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 1.0
+      "reciprocal_rank": 0.5
     },
     {
       "id": "2",
       "question": "Harry is serving as a juror in a burglary trial. He is also a professional locksmith. During the proceedings, Harry is shown a lock which, in his expert view, is too damaged to have been lockpicked in the manner described in court. Why might Harry's expert knowledge of lockpicking be irrelevant when assessing the physical evidence?",
       "relevant_passage_id": "1.5-c5-s1",
       "retrieved_sources": [
+        "4.13.1-c5-s3",
+        "4.13.4.2-c1-s1",
         "4.4-c3-s2",
-        "4.22.1-c2-s1",
-        "4.12-c7-s2",
-        "7.5.11-c7-s2",
-        "7.5.10-c3-s4"
+        "1.5-c4-s1",
+        "4.13.1.1-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
       "hit_at_5": false,
-      "reciprocal_rank": 0.1
+      "reciprocal_rank": 0.0
     },
     {
       "id": "3",
@@ -47,15 +47,15 @@
       "relevant_passage_id": "1.5-c6-s1",
       "retrieved_sources": [
         "7.2.1A.1-c1-s1",
-        "8.13-c1-s1",
         "7.8.3-c5-s1",
-        "7.2.1A-c1-s1",
-        "7.2.1A-c3-s2"
+        "8.13-c1-s1",
+        "8.10-c7-s3",
+        "7.2.1A-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
       "hit_at_5": false,
-      "reciprocal_rank": 0.125
+      "reciprocal_rank": 0.14285714285714285
     },
     {
       "id": "4",
@@ -64,22 +64,22 @@
       "retrieved_sources": [
         "1.2.1-c1-s1",
         "1.2-c2-s2",
-        "1.2-c2-s3",
         "1.5-c7-s2",
-        "1.5-c1-s2"
+        "1.5-c1-s2",
+        "1.2-c2-s3"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
+      "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.25
+      "reciprocal_rank": 0.3333333333333333
     },
     {
       "id": "5",
       "question": "Frank and Joe are jurors in an arson trial. Over the weekend, Joe finds photos of the accused holding a petrol canister and texts them to Frank. Having received this new information, what should Frank do?",
       "relevant_passage_id": "1.5-c8-s1",
       "retrieved_sources": [
-        "1.11-c8-s2",
         "1.5.1-c5-s2",
+        "1.11-c8-s2",
         "1.11-c6-s2",
         "1.5.1-c3-s2",
         "1.5-c8-s1"
@@ -95,10 +95,10 @@
       "relevant_passage_id": "1.7-c3-s2",
       "retrieved_sources": [
         "11.1-c12-s1",
-        "10.2.1-c6-s1",
         "3.16-c8-s1",
-        "1.7.1-c1-s1",
-        "3.7.1-c1-s1"
+        "10.2.1-c6-s1",
+        "3.7.1-c1-s1",
+        "1.7.1-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -113,8 +113,8 @@
         "7.6.2-c2-s1",
         "7.6.2.1-c1-s1",
         "7.6.2.3-c1-s1",
-        "7.6.2.2-c1-s1",
-        "7.6.2.1-c2-s1"
+        "2.1-c2-s2",
+        "7.6.2.2-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -126,11 +126,11 @@
       "question": "Josh is 21 years old. He witnessed a murder that was clearly perpetrated by the accused. The prosecution, however, needs to determine whether the accused committed the acts voluntarily, thus satisfying the elements of intentional or reckless murder. In court, the judge plays a recording of Josh giving his eyewitness testimony. What is this evidentiary process called?",
       "relevant_passage_id": "2.3.3-c2-s1",
       "retrieved_sources": [
+        "2.4-c1-s2",
         "4.5-c5-s7",
+        "2.3.3.1-c1-s1",
         "4.12-c3-s2",
-        "7.5.9.1-c2-s1",
-        "7.5.8.1-c2-s1",
-        "2.4-c1-s2"
+        "2.2-c4-s15"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -143,10 +143,10 @@
       "relevant_passage_id": "2.5-c1-s1",
       "retrieved_sources": [
         "2.5-c1-s2",
-        "2.5.1-c1-s1",
         "4.21-c5-s3",
-        "4.21-c2-s2",
-        "4.9-c2-s5"
+        "2.5.1-c1-s1",
+        "4.22.1-c2-s3",
+        "7.3.9-c12-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -159,15 +159,15 @@
       "relevant_passage_id": "3.6-c2-s1",
       "retrieved_sources": [
         "7.5.11-c4-s3",
-        "7.9.1-c2-s3",
         "7.5.11-c7-s3",
-        "7.3.29.1-c1-s1",
+        "7.5.11-c4-s2",
+        "7.9.1-c2-s3",
         "7.5.11-c7-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
       "hit_at_5": false,
-      "reciprocal_rank": 0.0
+      "reciprocal_rank": 0.1
     },
     {
       "id": "11",
@@ -190,16 +190,16 @@
       "question": "Does Victoria have a law/laws protecting against double jeopardy?",
       "relevant_passage_id": "3.12-c1-s1",
       "retrieved_sources": [
-        "7.2.1A-c6-s2",
-        "7.5.22-c2-s1",
         "7.6.1-c9-s2",
         "3.12-c1-s1",
-        "8.4-c5-s1"
+        "7.4.13-c7-s1",
+        "7.4.12-c7-s1",
+        "1.7-c3-s6"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
+      "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.25
+      "reciprocal_rank": 0.5
     },
     {
       "id": "13",
@@ -208,25 +208,25 @@
       "retrieved_sources": [
         "3.13-c3-s3",
         "3.13.1-c1-s1",
-        "3.13-c3-s5",
         "3.13-c2-s1",
+        "3.13-c3-s5",
         "3.13-c1-s1"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
+      "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.25
+      "reciprocal_rank": 0.3333333333333333
     },
     {
       "id": "14",
       "question": "Tim is on trial for aggravated burglary. Before Tim gives evidence, his counsel calls another witness to testify first. Why might this be a bad idea for the defence?",
       "relevant_passage_id": "4.1-c1-s1",
       "retrieved_sources": [
-        "4.14-c2-s10",
-        "4.1-c1-s1",
-        "4.9-c2-s3",
         "4.4-c5-s5",
-        "4.12-c7-s5"
+        "4.1-c1-s1",
+        "4.12-c7-s5",
+        "4.22.1-c2-s1",
+        "4.14-c2-s10"
       ],
       "hit_at_1": false,
       "hit_at_3": true,
@@ -240,14 +240,14 @@
       "retrieved_sources": [
         "4.2-c4-s1",
         "8.12.1-c5-s2",
-        "B9.4.1-c4-s1",
-        "9.4.1-c4-s1",
-        "7.3.21.1-c7-s1"
+        "4.2-c3-s1",
+        "4.21-c1-s1",
+        "7.3.15-c2-s1"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
-      "hit_at_5": false,
-      "reciprocal_rank": 0.125
+      "hit_at_3": true,
+      "hit_at_5": true,
+      "reciprocal_rank": 0.3333333333333333
     },
     {
       "id": "16",
@@ -255,15 +255,15 @@
       "relevant_passage_id": "4.3-c2-s2",
       "retrieved_sources": [
         "4.3-c2-s3",
-        "4.3.1-c1-s2",
         "4.3-c2-s1",
-        "4.3.2-c1-s2",
-        "4.3-c2-s2"
+        "4.3.1-c1-s2",
+        "4.3-c2-s2",
+        "4.3.2-c1-s2"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
       "hit_at_5": true,
-      "reciprocal_rank": 0.2
+      "reciprocal_rank": 0.25
     },
     {
       "id": "17",
@@ -271,10 +271,10 @@
       "relevant_passage_id": "4.3-c3-s1",
       "retrieved_sources": [
         "4.3-c3-s1",
-        "4.3-c3-s2",
         "4.3.3-c1-s1",
-        "4.3.1-c1-s2",
-        "4.3-c2-s3"
+        "4.3-c3-s2",
+        "4.3-c2-s3",
+        "4.3.1-c1-s2"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -286,16 +286,16 @@
       "question": "Sam is on trial for murdering her neighbour. The prosecution presents a text from Sam to a friend saying, \u201cI murdered my neighbour today.\u201d What must be established for this text to be treated as an admission?",
       "relevant_passage_id": "4.5-c5-s1",
       "retrieved_sources": [
-        "1.5.1-c1-s3",
         "4.5.1-c1-s1",
-        "4.5-c2-s1",
+        "4.5-c5-s1",
         "4.5-c8-s1",
-        "4.5-c5-s1"
+        "4.5-c2-s1",
+        "4.5-c5-s2"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
+      "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.2
+      "reciprocal_rank": 0.5
     },
     {
       "id": "19",
@@ -303,10 +303,10 @@
       "relevant_passage_id": "4.6-c3-s5",
       "retrieved_sources": [
         "4.6-c3-s5",
-        "4.6.2-c1-s1",
         "4.15-c3-s6",
-        "7.4.11.1-c2-s2",
-        "4.6.1-c3-s1"
+        "7.5.11-c4-s7",
+        "4.6-c1-s2",
+        "4.6.2-c1-s1"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -318,11 +318,11 @@
       "question": "Liam is on trial for arson. His sister gives evidence that, at a family dinner, she said, \u201cThe police think you set fire to Dad\u2019s shed. You didn\u2019t do it, did you?\u201d Liam, who had been speaking normally, then went silent and looked down. Can this be used as evidence probative of guilt?",
       "relevant_passage_id": "4.6-c4-s1",
       "retrieved_sources": [
-        "4.6.1-c2-s1",
-        "4.16-c4-s3",
-        "4.16-c4-s5",
         "4.6-c4-s9",
-        "4.6-c3-s2"
+        "4.16-c4-s3",
+        "4.16.1-c1-s3",
+        "4.16-c4-s2",
+        "4.16-c4-s5"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -334,11 +334,11 @@
       "question": "At Zoe\u2019s assault trial, the prosecution argues that her blank, expressionless stare at photos of the injured complainant indicates guilt. Is this argument sound?",
       "relevant_passage_id": "4.6-c4-s9",
       "retrieved_sources": [
-        "1.11-c8-s1",
-        "1.5.1-c5-s1",
         "7.3.29.1-c1-s1",
-        "7.5.4-c3-s3",
-        "4.4-c3-s4"
+        "4.4-c3-s4",
+        "4.12-c7-s26",
+        "7.3.1.7-c1-s2",
+        "4.12.2-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -350,11 +350,11 @@
       "question": "The defence raises the issue of mental impairment and bears the onus of proving it. There is a psychiatrist who has examined the accused. Is the prosecution required to call this psychiatrist as a witness?",
       "relevant_passage_id": "4.9-c2-s1",
       "retrieved_sources": [
-        "8.8-c4-s10",
-        "8.4.1-c5-s2",
         "8.4-c4-s1",
+        "8.8-c4-s10",
         "8.4-c7-s1",
-        "8.4.1-c2-s1"
+        "8.4.1-c2-s1",
+        "10.2.1-c6-s2"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -366,16 +366,16 @@
       "question": "Sarah is tried for armed robbery. She does not give or call any evidence. In closing, the prosecution avoids mentioning her silence directly but repeatedly stresses that \u201conly the prosecution\u2019s account is supported by evidence.\u201d Is this submission by the prosecution permissible?",
       "relevant_passage_id": "4.10-c7-s1",
       "retrieved_sources": [
-        "4.10-c7-s1",
         "4.15-c7-s3",
-        "4.10-c3-s4",
-        "4.15-c7-s2",
-        "1.10-c1-s3"
+        "7.5.11-c7-s4",
+        "4.10-c7-s1",
+        "4.15-c7-s1",
+        "4.10-c3-s4"
       ],
-      "hit_at_1": true,
+      "hit_at_1": false,
       "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 1.0
+      "reciprocal_rank": 0.3333333333333333
     },
     {
       "id": "24",
@@ -384,14 +384,14 @@
       "retrieved_sources": [
         "4.11.1-c2-s1",
         "4.12-c7-s2",
-        "4.11-c8-s1",
         "4.11-c9-s10",
-        "1.5.1-c3-s1"
+        "4.11-c7-s1",
+        "4.11-c9-s2"
       ],
       "hit_at_1": false,
-      "hit_at_3": true,
-      "hit_at_5": true,
-      "reciprocal_rank": 0.3333333333333333
+      "hit_at_3": false,
+      "hit_at_5": false,
+      "reciprocal_rank": 0.125
     },
     {
       "id": "25",
@@ -399,10 +399,10 @@
       "relevant_passage_id": "4.12-c2-s1",
       "retrieved_sources": [
         "4.12-c2-s1",
+        "4.12-c7-s35",
         "4.12-c6-s1",
-        "4.12.2-c1-s3",
-        "4.12-c1-s1",
-        "4.12.2-c1-s1"
+        "4.12.2-c1-s1",
+        "4.12.4-c1-s1"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -414,16 +414,16 @@
       "question": "One of the elements of aggravated carjacking is the use of a weapon or causing injury to another person (Crimes Act 1958 s 79A). Smith witnesses an aggravated carjacking late at night. He sees the offender wield a weapon but does not get a good look at their face. A year later, he positively identifies the accused, saying he \u201crecognised him immediately from the daytime photo the police showed me last year.\u201d What cognitive bias, about which the jury is educated, may be relevant in this case?",
       "relevant_passage_id": "4.12.2-c1-s1",
       "retrieved_sources": [
-        "7.5.9-c1-s1",
-        "7.5.9.1-c5-s1",
-        "4.12-c7-s37",
         "4.12.4-c1-s1",
-        "4.12.2-c1-s1"
+        "4.12-c7-s37",
+        "4.12.2-c1-s1",
+        "4.12-c7-s36",
+        "4.12.1-c4-s2"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
+      "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.2
+      "reciprocal_rank": 0.3333333333333333
     },
     {
       "id": "27",
@@ -431,26 +431,26 @@
       "relevant_passage_id": "4.12.2-c1-s2",
       "retrieved_sources": [
         "4.12-c7-s14",
-        "4.20.1-c1-s1",
-        "4.21-c1-s1",
-        "1.5.1-c4-s1",
-        "1.11-c7-s1"
+        "4.12-c7-s39",
+        "4.12-c3-s1",
+        "4.12-c7-s38",
+        "4.12-c7-s27"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
       "hit_at_5": false,
-      "reciprocal_rank": 0.0
+      "reciprocal_rank": 0.16666666666666666
     },
     {
       "id": "28",
       "question": "Harvey is on trial for dangerous driving causing serious injury. Priya, a mechanic with 15 years\u2019 experience, inspects the damaged vehicles and wants to tell the jury that, in her opinion, the pattern of damage shows Harvey was travelling at \u201cat least 110 km/h\u201d before impact. Are Priya\u2019s comments inadmissible because they are opinion evidence?",
       "relevant_passage_id": "4.13.1-c2-s1",
       "retrieved_sources": [
-        "7.2.6-c5-s6",
+        "4.13.1-c5-s2",
         "4.13.1-c1-s1",
         "4.13.1-c2-s1",
-        "7.7.1-c9-s6",
-        "7.2.6-c5-s2"
+        "4.13.1-c1-s2",
+        "4.13.1.3-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": true,
@@ -462,11 +462,11 @@
       "question": "Chris is on trial for intentionally or recklessly causing a bushfire. His counsel says he was carrying out a \u201ccool burn.\u201d Talia, a First Nations woman, is called to explain First Nations practices. Is Talia\u2019s evidence admissible?",
       "relevant_passage_id": "4.13.1-c2-s1",
       "retrieved_sources": [
+        "4.25-c2-s3",
         "7.5.21.1-c1-s1",
+        "4.1-c6-s2",
         "7.5.21.2-c1-s1",
-        "7.5.21.1-c2-s1",
-        "7.5.21.1-c4-s1",
-        "7.5.21-c1-s1"
+        "4.6-c4-s2"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -481,8 +481,8 @@
         "8.3-c4-s4",
         "8.1-c4-s4",
         "4.13.1-c2-s2",
-        "8.1.2-c5-s3",
-        "8.2.1-c1-s5"
+        "8.2-c13-s1",
+        "8.10-c7-s14"
       ],
       "hit_at_1": false,
       "hit_at_3": true,
@@ -497,8 +497,8 @@
         "4.13.2-c1-s1",
         "4.13.2-c2-s2",
         "4.13.2.1-c1-s2",
-        "4.13.3.1-c1-s1",
-        "4.13.2-c2-s3"
+        "4.13.2-c2-s4",
+        "4.13.3.1-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -512,9 +512,9 @@
       "retrieved_sources": [
         "4.13.2-c1-s1",
         "4.13.2-c2-s2",
-        "4.13.3.1-c1-s1",
         "4.13.2.1-c1-s2",
-        "4.13.2-c2-s3"
+        "4.13.2-c2-s4",
+        "4.13.3.1-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -527,8 +527,8 @@
       "relevant_passage_id": "4.15-c3-s1",
       "retrieved_sources": [
         "7.5.11-c7-s4",
-        "4.15-c3-s2",
         "4.10-c2-s1",
+        "4.15-c3-s2",
         "4.16-c1-s1",
         "4.15-c3-s1"
       ],
@@ -545,8 +545,8 @@
         "4.16-c4-s4",
         "4.15-c6-s1",
         "4.15-c7-s2",
-        "4.16.1-c1-s2",
-        "7.5.11.1-c1-s2"
+        "4.15-c5-s2",
+        "4.6-c4-s8"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -558,11 +558,11 @@
       "question": "At dinner, Kim and Frank watch a news story about a drive-by shooting. Kim says the car looks like Frank\u2019s and asks, \u201cThat\u2019s not your car, is it, Frank?\u201d Frank stays silent. Frank is now on trial. Why is it important for the prosecution that Kim is not a government authority?",
       "relevant_passage_id": "4.16-c1-s1",
       "retrieved_sources": [
-        "4.4-c1-s1",
-        "4.9.1-c1-s1",
-        "4.4-c4-s3",
-        "1.5.1-c1-s2",
-        "7.9.1-c2-s3"
+        "4.6-c4-s8",
+        "4.10-c3-s5",
+        "4.6-c4-s7",
+        "7.9.1-c2-s3",
+        "4.15-c7-s4"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -575,10 +575,10 @@
       "relevant_passage_id": "4.16-c3-s1",
       "retrieved_sources": [
         "4.16-c4-s2",
+        "4.17.2-c1-s1",
+        "8.7-c6-s3",
         "4.15-c7-s3",
-        "4.16-c4-s4",
-        "4.6-c4-s7",
-        "4.17.2-c1-s1"
+        "4.19-c4-s4"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -590,16 +590,16 @@
       "question": "Rachel is on trial for poisoning her business partner with mushrooms. There is no direct proof Rachel possessed poisonous mushrooms, but the prosecution shows that: (1) two weeks before the death she searched for a specific species of poisonous mushroom; (2) she had a manual for dehydration equipment that can mask the taste of mushrooms; and (3) toxicology shows her partner was poisoned by that same species. The prosecution argues it is highly improbable all of this is coincidental, if the death were an accident. What kind of inferential reasoning or type of evidence is the prosecution asking the jury to use?",
       "relevant_passage_id": "4.18-c2-s1",
       "retrieved_sources": [
-        "4.18-c2-s1",
         "4.18.1-c3-s1",
-        "4.18.1-c4-s1",
-        "3.6-c3-s2",
-        "4.17-c2-s1"
+        "3.6-c2-s1",
+        "3.6-c3-s1",
+        "3.6-c1-s1",
+        "3.16-c6-s1"
       ],
-      "hit_at_1": true,
-      "hit_at_3": true,
-      "hit_at_5": true,
-      "reciprocal_rank": 1.0
+      "hit_at_1": false,
+      "hit_at_3": false,
+      "hit_at_5": false,
+      "reciprocal_rank": 0.0
     },
     {
       "id": "38",
@@ -608,9 +608,9 @@
       "retrieved_sources": [
         "4.23-c2-s1",
         "4.21-c5-s6",
-        "4.23-c1-s1",
         "4.21-c5-s5",
-        "4.21-c5-s3"
+        "4.23.1-c2-s1",
+        "4.23-c1-s1"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -623,31 +623,31 @@
       "relevant_passage_id": "4.25-c1-s1",
       "retrieved_sources": [
         "4.15-c4-s1",
-        "2.3.1-c3-s1",
+        "4.25-c1-s1",
         "1.10-c1-s3",
-        "2.3.3-c3-s1",
-        "4.25-c1-s1"
+        "1.10-c1-s2",
+        "4.6-c2-s1"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
+      "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.2
+      "reciprocal_rank": 0.5
     },
     {
       "id": "40",
       "question": "Alex is charged with a robbery at a shopping centre at 8:15 pm. He leads evidence that he was having dinner with friends at a restaurant across town at that time, and the jury thinks there is a real chance this is true. Ignoring the standard elements of robbery, what more needs to be proven to establish Alex\u2019s guilt?",
       "relevant_passage_id": "4.25-c2-s2",
       "retrieved_sources": [
+        "7.5.2.2-c5-s1",
+        "7.5.3.2-c7-s1",
+        "4.25-c2-s2",
         "7.5.3.2-c6-s1",
-        "7.5.3.2-c5-s3",
-        "7.5.2.2-c1-s1",
-        "7.5.5.7-c4-s1",
-        "7.5.5.1-c1-s1"
+        "7.5.3.2-c5-s3"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
-      "hit_at_5": false,
-      "reciprocal_rank": 0.0
+      "hit_at_3": true,
+      "hit_at_5": true,
+      "reciprocal_rank": 0.3333333333333333
     },
     {
       "id": "41",
@@ -656,8 +656,8 @@
       "retrieved_sources": [
         "5.2-c4-s5",
         "5.5-c2-s12",
-        "5.2-c1-s1",
         "5.5.3-c3-s3",
+        "5.2-c1-s1",
         "7.5.5-c1-s2"
       ],
       "hit_at_1": false,
@@ -671,15 +671,15 @@
       "relevant_passage_id": "5.2-c8-s1",
       "retrieved_sources": [
         "7.6.1-c3-s4",
-        "7.6.1-c3-s2",
-        "5.2-c8-s1",
-        "5.3-c3-s2",
-        "9.1.2-c9-s2"
+        "9.1.1-c5-s6",
+        "9.1.1.3-c2-s1",
+        "9.1.2.3-c5-s1",
+        "9.1.1.1-c2-s1"
       ],
       "hit_at_1": false,
-      "hit_at_3": true,
-      "hit_at_5": true,
-      "reciprocal_rank": 0.3333333333333333
+      "hit_at_3": false,
+      "hit_at_5": false,
+      "reciprocal_rank": 0.0
     },
     {
       "id": "43",
@@ -687,8 +687,8 @@
       "relevant_passage_id": "5.9-c1-s2",
       "retrieved_sources": [
         "9.1.2-c7-s1",
-        "9.1.2-c7-s2",
-        "9.1.2-c6-s4",
+        "7.6.1.2-c2-s2",
+        "5.4.1-c1-s1",
         "9.1.1.1-c5-s3",
         "7.6.1.2-c2-s3"
       ],
@@ -702,10 +702,10 @@
       "question": "Jordan is a factory worker; Mia is his supervisor. They\u2019re both charged with a Commonwealth conspiracy to commit an offence that requires an employer to ensure the safety of employees at a hazardous worksite. Two company directors, alleged to be the other parties to the agreement, have already been acquitted of the conspiracy. In these circumstances, can Jordan be found guilty of the conspiracy?",
       "relevant_passage_id": "6.2-c9-s1",
       "retrieved_sources": [
-        "6.1-c1-s1",
+        "6.1-c6-s1",
         "6.2-c2-s1",
-        "6.2.1-c1-s1",
-        "6.2.1-c1-s2",
+        "6.2-c4-s2",
+        "6.2-c3-s5",
         "6.2-c3-s8"
       ],
       "hit_at_1": false,
@@ -719,31 +719,31 @@
       "relevant_passage_id": "7.1.1-c2-s2",
       "retrieved_sources": [
         "8.4.1-c5-s2",
-        "10.1-c4-s5",
-        "8.7-c3-s3",
         "7.1.1-c2-s2",
-        "5.3-c3-s3"
+        "8.4.1-c4-s1",
+        "10.1-c4-s6",
+        "8.4.1-c2-s1"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
+      "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.25
+      "reciprocal_rank": 0.5
     },
     {
       "id": "46",
       "question": "Jonah is driving when he suddenly suffers an unexpected convulsion, causing his leg to slam down on the accelerator and his car to mount the curb and hit a pedestrian. If the only cause of the collision was this sudden bodily movement during the convulsion, how should a court characterise his physical act for the purpose of criminal liability?",
       "relevant_passage_id": "7.1.1-c3-s1",
       "retrieved_sources": [
-        "7.2.6.1-c4-s1",
-        "7.2.6.2-c4-s1",
-        "7.1.1-c3-s1",
-        "7.2.5.1-c4-s1",
-        "7.2.5.1-c3-s4"
+        "8.8-c1-s1",
+        "7.2.5-c6-s2",
+        "7.2.5.2-c3-s8",
+        "7.2.5.1-c3-s4",
+        "7.2.5.1-c3-s8"
       ],
       "hit_at_1": false,
-      "hit_at_3": true,
-      "hit_at_5": true,
-      "reciprocal_rank": 0.3333333333333333
+      "hit_at_3": false,
+      "hit_at_5": false,
+      "reciprocal_rank": 0.1
     },
     {
       "id": "47",
@@ -752,14 +752,14 @@
       "retrieved_sources": [
         "7.3.5.1-c4-s1",
         "7.2.1A.1-c5-s1",
-        "11.4-c3-s1",
-        "7.4.7.3-c3-s2",
-        "7.2.3.1-c3-s2"
+        "7.2.1.3-c3-s1",
+        "7.2.1.1-c3-s1",
+        "7.4.7.3-c3-s2"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
       "hit_at_5": false,
-      "reciprocal_rank": 0.0
+      "reciprocal_rank": 0.125
     },
     {
       "id": "48",
@@ -767,15 +767,15 @@
       "relevant_passage_id": "7.1.3-c1-s2",
       "retrieved_sources": [
         "7.5.21.2-c1-s1",
-        "7.4.15-c3-s1",
         "7.4.15-c4-s1",
-        "7.4.1-c7-s1",
-        "7.1.3-c1-s2"
+        "7.1.3-c1-s2",
+        "7.4.6-c2-s2",
+        "7.5.16-c5-s1"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
+      "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.2
+      "reciprocal_rank": 0.3333333333333333
     },
     {
       "id": "49",
@@ -783,10 +783,10 @@
       "relevant_passage_id": "7.1.3-c1-s3",
       "retrieved_sources": [
         "7.1.3-c1-s3",
+        "7.4.15-c4-s1",
         "7.2.1-c5-s3",
-        "7.5.16-c5-s1",
-        "7.4.2.5-c7-s2",
-        "7.4.15-c4-s1"
+        "7.4.5-c3-s2",
+        "7.1.3-c1-s2"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -799,9 +799,9 @@
       "relevant_passage_id": "7.1.4-c1-s1",
       "retrieved_sources": [
         "7.1.4-c1-s1",
+        "7.4.7-c1-s1",
         "7.1.4-c3-s1",
-        "7.4.5-c4-s1",
-        "7.1.2-c4-s1",
+        "7.7.1-c9-s5",
         "7.1.4-c2-s2"
       ],
       "hit_at_1": true,
@@ -814,11 +814,11 @@
       "question": "Ethan punches Marcus once in the head during an argument. Marcus falls, hits his head on the gutter, and dies in hospital two days later. At trial, Ethan admits to killing Marcus by punching him. What elements must still be proved for Ethan to be convicted of murder?",
       "relevant_passage_id": "7.2.1-c2-s1",
       "retrieved_sources": [
-        "7.2.2-c2-s1",
+        "8.2.3-c1-s1",
         "7.2.2.2-c1-s1",
-        "7.2.2.1-c1-s1",
-        "7.2.1.2-c1-s1",
-        "8.2.3-c1-s1"
+        "8.2.6-c1-s1",
+        "8.2.5-c1-s1",
+        "8.2.4-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -831,26 +831,26 @@
       "relevant_passage_id": "7.2.1-c2-s1",
       "retrieved_sources": [
         "7.2.2.1-c1-s1",
+        "7.2.1.2-c1-s1",
         "7.2.1.1-c1-s1",
         "7.2.1.3-c1-s1",
-        "7.2.1.1-c6-s1",
-        "7.2.1.3-c5-s1"
+        "8.2.4-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
       "hit_at_5": false,
-      "reciprocal_rank": 0.16666666666666666
+      "reciprocal_rank": 0.0
     },
     {
       "id": "53",
       "question": "Ethan, a sane 24-year-old, intentionally killed Marcus, a child, without lawful justification, and the jury accepts this beyond reasonable doubt. Under Victorian law, how could this still not amount to manslaughter or murder?",
       "relevant_passage_id": "7.2.1-c3-s3",
       "retrieved_sources": [
-        "8.13-c1-s1",
-        "3.10-c2-s5",
         "7.5.17-c2-s1",
-        "7.2.1A-c5-s1",
-        "7.2.2-c6-s1"
+        "7.2.2-c2-s2",
+        "8.13-c1-s1",
+        "8.2-c6-s2",
+        "7.2.3-c6-s8"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -863,10 +863,10 @@
       "relevant_passage_id": "7.2.1-c8-s1",
       "retrieved_sources": [
         "7.2.1-c8-s1",
-        "7.2.1A-c6-s2",
         "7.2.1A-c2-s1",
-        "7.2.1A-c4-s1",
-        "8.2-c9-s1"
+        "7.2.1-c3-s1",
+        "7.2.1A-c6-s2",
+        "7.2.1-c5-s1"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -880,9 +880,9 @@
       "retrieved_sources": [
         "7.4.14.2-c1-s1",
         "7.2.1A-c6-s1",
-        "7.2.1A-c9-s1",
-        "7.4.14.1-c1-s1",
-        "7.4.15-c1-s1"
+        "7.2.1A.1-c3-s1",
+        "7.2.1A-c5-s1",
+        "7.2.1A-c4-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -895,15 +895,15 @@
       "relevant_passage_id": "7.2.2-c2-s1",
       "retrieved_sources": [
         "7.2.2.3-c1-s1",
-        "7.2.2.1-c1-s1",
         "7.2.2.2-c1-s1",
-        "7.2.2-c2-s9",
-        "7.2.2-c5-s1"
+        "7.2.2-c5-s1",
+        "7.2.2-c2-s1",
+        "7.2.2-c2-s2"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
-      "hit_at_5": false,
-      "reciprocal_rank": 0.14285714285714285
+      "hit_at_5": true,
+      "reciprocal_rank": 0.25
     },
     {
       "id": "57",
@@ -911,10 +911,10 @@
       "relevant_passage_id": "7.2.2-c4-s1",
       "retrieved_sources": [
         "7.2.2-c4-s1",
-        "7.2.2.1-c5-s1",
-        "7.2.1-c2-s1",
-        "7.2.2.2-c5-s1",
-        "7.2.1-c5-s1"
+        "7.2.3-c6-s5",
+        "8.12-c4-s11",
+        "7.2.2-c6-s1",
+        "7.1.4-c2-s2"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -927,10 +927,10 @@
       "relevant_passage_id": "7.2.2-c5-s1",
       "retrieved_sources": [
         "7.2.2-c5-s1",
-        "5.2-c4-s8",
         "5.2-c4-s10",
+        "5.2-c4-s8",
         "7.2.2-c5-s2",
-        "5.5-c2-s4"
+        "7.2.1A-c6-s1"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -943,26 +943,26 @@
       "relevant_passage_id": "7.2.5-c2-s1",
       "retrieved_sources": [
         "7.2.5.4-c1-s1",
+        "7.2.5-c1-s1",
         "7.2.5.3-c1-s1",
         "7.2.5.6-c1-s1",
-        "7.2.5.5-c1-s1",
-        "7.2.5-c1-s1"
+        "7.2.5-c2-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
-      "hit_at_5": false,
-      "reciprocal_rank": 0.16666666666666666
+      "hit_at_5": true,
+      "reciprocal_rank": 0.2
     },
     {
       "id": "60",
       "question": "In a culpable driving causing death trial, the prosecution tells the jury: \u201cYou cannot find the accused guilty unless you are sure he actually realised his driving fell well below that of an ordinary careful driver; if he was simply unaware of the danger, you must acquit.\u201d Is this an accurate statement of the law?",
       "relevant_passage_id": "7.2.5-c3-s8",
       "retrieved_sources": [
-        "7.2.5.1-c4-s4",
-        "7.2.5.2-c6-s4",
-        "7.2.5.4-c1-s1",
         "7.2.5.1-c3-s2",
-        "7.2.5.2-c3-s2"
+        "7.2.5.2-c3-s2",
+        "7.2.5-c3-s9",
+        "7.2.5.2-c8-s1",
+        "7.2.5.4-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -974,11 +974,11 @@
       "question": "Two friends agree to race their cars along a suburban street. One driver loses control and fatally hits a cyclist; the other does not crash. On what general basis could the second driver still be held responsible for the death?",
       "relevant_passage_id": "7.2.5-c8-s1",
       "retrieved_sources": [
-        "7.4.7-c1-s2",
         "7.2.6-c8-s1",
+        "7.4.7-c1-s2",
         "7.2.5-c8-s1",
-        "7.2.6.2-c3-s1",
-        "7.2.6.1-c3-s1"
+        "7.2.5-c5-s3",
+        "7.2.5-c3-s6"
       ],
       "hit_at_1": false,
       "hit_at_3": true,
@@ -990,11 +990,11 @@
       "question": "While driving late at night, Jerry fails to see a cyclist and runs him over, killing him instantly. Jerry was not drunk, reckless or negligent. Why does it matter to the prosecution that Jerry knew his headlights were broken before driving?",
       "relevant_passage_id": "7.2.6-c5-s5",
       "retrieved_sources": [
-        "7.2.5.1-c4-s1",
         "7.2.5.1-c4-s2",
+        "7.2.5.2-c6-s2",
+        "7.2.5.1-c4-s1",
         "7.2.5.2-c3-s4",
-        "7.2.5.1-c3-s4",
-        "7.2.5.2-c6-s2"
+        "7.2.5.1-c3-s4"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -1008,9 +1008,9 @@
       "retrieved_sources": [
         "7.3.2.1A-c5-s1",
         "11.2-c2-s1",
-        "7.3.2.7A-c4-s1",
-        "7.3.5.1A-c4-s1",
-        "7.3.2.1-c3-s1"
+        "7.3.3A.1A-c2-s1",
+        "7.3.3A.1-c2-s1",
+        "7.3.2.7A-c4-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -1022,11 +1022,11 @@
       "question": "Jones is on trial for an unnamed sexual offence. He says that, in his culture, silence or lack of resistance means agreement. In light of this explanation, what specific issue about Jones awareness must the jury determine when deciding his guilt?",
       "relevant_passage_id": "7.3.13.5-c4-s6",
       "retrieved_sources": [
-        "4.6-c4-s9",
-        "4.16-c4-s4",
-        "7.3.1.2-c4-s9",
-        "7.3.13.9-c4-s2",
-        "7.3.1.3.1-c1-s5"
+        "7.3.6.3-c6-s1",
+        "7.3.2.10-c6-s1",
+        "7.3.2.5-c5-s1",
+        "7.3.1.3-c5-s11",
+        "7.3.7.3-c6-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -1038,11 +1038,11 @@
       "question": "Jones is on trial for an unnamed sexual offence. He says that, in his culture, silence or lack of resistance means agreement. Must the jury learn more about this culture to decide whether he reasonably believed there was consent?",
       "relevant_passage_id": "7.3.1.2-c8-s6",
       "retrieved_sources": [
-        "7.3.1.3-c5-s11",
         "7.3.2.1A-c6-s2",
         "7.3.2.7A-c5-s2",
-        "7.3.1.2-c4-s9",
-        "7.3.1.2-c8-s8"
+        "7.3.1.1.2-c1-s1",
+        "7.3.3A.1-c4-s2",
+        "7.3.1.3-c5-s11"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -1055,31 +1055,31 @@
       "relevant_passage_id": "7.3.1.7-c1-s1",
       "retrieved_sources": [
         "4.19.1-c1-s1",
-        "4.17.2-c1-s1",
-        "4.8.3-c3-s2",
-        "7.3.1.7.1-c1-s1",
-        "7.3.1.7-c1-s4"
+        "7.3.1.7-c1-s4",
+        "7.3.1.7-c1-s1",
+        "7.3.1.3.1-c1-s5",
+        "4.8.4-c2-s1"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
-      "hit_at_5": false,
-      "reciprocal_rank": 0.125
+      "hit_at_3": true,
+      "hit_at_5": true,
+      "reciprocal_rank": 0.3333333333333333
     },
     {
       "id": "67",
       "question": "At trial, the complainant describes an alleged sexual assault in a completely flat tone, without visible emotion. Some jurors think this means she is \u201cprobably lying.\u201d Is this a valid assumption?",
       "relevant_passage_id": "7.3.1.7-c1-s5",
       "retrieved_sources": [
-        "7.3.1.7-c1-s5",
         "7.3.1.7-c1-s4",
+        "7.3.1.7-c1-s5",
         "7.3.1.7.1-c1-s1",
-        "4.4-c5-s3",
-        "1.6.1-c1-s1"
+        "1.6.1-c1-s1",
+        "1.11-c9-s1"
       ],
-      "hit_at_1": true,
+      "hit_at_1": false,
       "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 1.0
+      "reciprocal_rank": 0.5
     },
     {
       "id": "68",
@@ -1088,9 +1088,9 @@
       "retrieved_sources": [
         "7.3.2-c3-s1",
         "7.3.3-c2-s1",
-        "7.3.17.9-c6-s2",
+        "7.3.1.3-c5-s11",
         "7.3.1.4-c5-s5",
-        "7.3.13.5-c4-s6"
+        "7.3.2-c8-s2"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -1102,16 +1102,16 @@
       "question": "The prosecution alleges that the accused forced the complainant to put his own penis into his own mouth. Under the current statutory definition, does this amount to sexual penetration of oneself?",
       "relevant_passage_id": "7.3.2-c4-s1",
       "retrieved_sources": [
-        "7.3.2-c4-s1",
         "7.3.4.1-c2-s1",
         "7.3.3.1-c2-s1",
-        "7.3.2.5-c2-s1",
-        "6.4.2-c2-s2"
+        "7.3.2.1-c2-s1",
+        "7.3.2-c4-s1",
+        "7.3.25.7-c1-s2"
       ],
-      "hit_at_1": true,
-      "hit_at_3": true,
+      "hit_at_1": false,
+      "hit_at_3": false,
       "hit_at_5": true,
-      "reciprocal_rank": 1.0
+      "reciprocal_rank": 0.25
     },
     {
       "id": "70",
@@ -1120,9 +1120,9 @@
       "retrieved_sources": [
         "7.3.2-c4-s2",
         "7.3.2-c1-s2",
+        "7.3.11-c2-s1",
         "7.3.2-c4-s3",
-        "7.3.2-c4-s1",
-        "7.3.11-c2-s1"
+        "7.3.12-c2-s1"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -1134,16 +1134,16 @@
       "question": "In 2016, person A instructs person C to insert person C\u2019s penis into person B\u2019s mouth. Under the definition of \u201csexual penetration\u201d in s 37D of the Crimes Act 1958, why does this amount to person A sexually penetrating person B?",
       "relevant_passage_id": "7.3.2-c4-s2",
       "retrieved_sources": [
-        "7.3.2-c4-s2",
         "7.3.2-c1-s2",
-        "7.3.2-c4-s1",
-        "7.3.14-c2-s1",
+        "7.3.2-c4-s2",
+        "7.3.15-c2-s1",
+        "7.3.2-c4-s4",
         "7.3.2-c4-s3"
       ],
-      "hit_at_1": true,
+      "hit_at_1": false,
       "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 1.0
+      "reciprocal_rank": 0.5
     },
     {
       "id": "72",
@@ -1151,10 +1151,10 @@
       "relevant_passage_id": "7.3.2-c5-s1",
       "retrieved_sources": [
         "7.3.2-c4-s3",
-        "7.3.2-c4-s2",
-        "7.3.15-c2-s1",
         "7.3.13.5-c1-s1",
-        "7.3.13.1-c1-s1"
+        "7.3.13.1-c1-s1",
+        "7.3.2-c4-s2",
+        "7.3.13.3-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -1167,10 +1167,10 @@
       "relevant_passage_id": "7.3.5-c4-s3",
       "retrieved_sources": [
         "7.3.5-c4-s3",
-        "7.3.5-c4-s2",
-        "7.3.5-c4-s1",
-        "7.3.5-c4-s4",
-        "7.3.16.1-c3-s1"
+        "7.3.5.1A-c1-s1",
+        "7.3.16-c2-s1",
+        "7.3.16.1-c3-s1",
+        "7.3.18-c2-s1"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -1182,32 +1182,32 @@
       "question": "Assume the year is 2011. Nina is sexually aroused by feet and secretly attracted to her colleague Caleb. During a meeting, she slowly removes his shoe under the table, later admitting she did so purely for her own sexual gratification. Does her sexual motive alone make the removal of Caleb\u2019s shoe an indecent assault?",
       "relevant_passage_id": "7.3.6-c9-s2",
       "retrieved_sources": [
-        "7.3.5-c4-s3",
         "7.3.6-c9-s2",
+        "7.3.5-c4-s3",
         "7.3.17-c2-s1",
-        "7.3.6-c9-s3",
-        "11.3-c1-s1"
+        "7.3.17.6-c3-s1",
+        "7.3.6-c9-s3"
       ],
-      "hit_at_1": false,
+      "hit_at_1": true,
       "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.5
+      "reciprocal_rank": 1.0
     },
     {
       "id": "75",
       "question": "During an argument, Imogen swings her fist at Sara but stops just short. Sara flinches and braces for impact, but later says she \u201cwasn\u2019t actually scared.\u201d Why doesn\u2019t Sara\u2019s claim that she wasn\u2019t afraid stop Imogen\u2019s conduct from amounting to assault?",
       "relevant_passage_id": "7.4.8-c3-s2",
       "retrieved_sources": [
-        "7.4.8-c3-s8",
-        "8.2.1-c1-s2",
         "7.4.8-c3-s2",
-        "7.4.8-c3-s9",
-        "7.4.10-c2-s2"
+        "7.4.8-c3-s8",
+        "7.5.6.1-c4-s2",
+        "7.4.8-c3-s6",
+        "7.5.6.3-c4-s2"
       ],
-      "hit_at_1": false,
+      "hit_at_1": true,
       "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.3333333333333333
+      "reciprocal_rank": 1.0
     },
     {
       "id": "76",
@@ -1216,9 +1216,9 @@
       "retrieved_sources": [
         "7.4.8-c3-s6",
         "7.4.8-c3-s8",
-        "7.4.8-c3-s3",
-        "7.4.16.1-c3-s1",
-        "7.4.10-c5-s1"
+        "7.4.11.1-c1-s2",
+        "7.4.8-c3-s1",
+        "8.11-c5-s5"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -1231,10 +1231,10 @@
       "relevant_passage_id": "7.4.8-c3-s8",
       "retrieved_sources": [
         "7.4.8-c3-s8",
-        "7.4.8-c3-s7",
         "7.4.8-c3-s5",
-        "7.4.12-c2-s6",
-        "7.4.13-c2-s6"
+        "7.3.6-c3-s1",
+        "7.4.8-c3-s6",
+        "7.4.8-c3-s2"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -1247,31 +1247,31 @@
       "relevant_passage_id": "7.4.9-c5-s2",
       "retrieved_sources": [
         "7.4.9-c3-s1",
-        "B7.3.3A-c1-s2",
-        "7.3.3A-c1-s2",
-        "7.4.8-c2-s4",
-        "7.4.8-c2-s2"
+        "7.4.9-c5-s1",
+        "7.4.9.5-c1-s1",
+        "7.4.9.3-c1-s1",
+        "7.4.9-c5-s2"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
-      "hit_at_5": false,
-      "reciprocal_rank": 0.0
+      "hit_at_5": true,
+      "reciprocal_rank": 0.2
     },
     {
       "id": "79",
       "question": "Officer Harper stops Liam on the street, says, \u201cI\u2019m just curious if you\u2019ve got anything on you,\u201d and, without any lawful basis, searches his pockets and finds drugs. Liam resists and accidentally strikes Harper during the unlawful search. In these circumstances, is Harper acting \u201cin the execution of her duty\u201d at the time of the alleged assault?",
       "relevant_passage_id": "7.4.9-c5-s7",
       "retrieved_sources": [
-        "7.4.9-c5-s7",
-        "7.4.9.4-c1-s3",
-        "7.4.9.7-c1-s1",
         "7.4.9.3-c2-s1",
-        "7.4.9.6-c1-s1"
+        "7.4.9.5-c2-s1",
+        "7.4.9.7-c1-s1",
+        "7.4.9.6-c1-s1",
+        "7.4.9.4-c1-s3"
       ],
-      "hit_at_1": true,
-      "hit_at_3": true,
-      "hit_at_5": true,
-      "reciprocal_rank": 1.0
+      "hit_at_1": false,
+      "hit_at_3": false,
+      "hit_at_5": false,
+      "reciprocal_rank": 0.16666666666666666
     },
     {
       "id": "80",
@@ -1280,9 +1280,9 @@
       "retrieved_sources": [
         "7.4.9.5-c4-s1",
         "7.4.9-c5-s9",
-        "8.14-c6-s1",
+        "7.4.9.7-c1-s1",
         "7.4.9.8-c4-s1",
-        "5.6-c2-s2"
+        "5.7.1-c3-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": true,
@@ -1298,7 +1298,7 @@
         "7.4.12-c1-s1",
         "7.1.5-c4-s3",
         "2.3.3-c2-s2",
-        "7.3.21-c2-s2"
+        "7.4.13.1-c2-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": true,
@@ -1310,32 +1310,32 @@
       "question": "What are the elements of carjacking? Actually, I can answer that question for you. The offence has the following three elements: (i) The accused stole a vehicle; (ii) Immediately before or at the time of the theft, the accused: (a) Used force on any person; or (b) Put any person in fear that s/he or another person would, then and there, be subject to the use of force; or (c) Sought to put any person in fear that s/he or another person would, then and there, be subject to the use of force; and (iii) The accused did so in order to commit the theft (Crimes Act 1958 s 79(1)). Answer only this question: In a large shopping centre, Soraya stands in one spot near the central atrium all afternoon, turning only her head and eyes to keep Felix in view as he walks between different levels and stores. She never changes her physical position. On these facts, does Soraya follow Felix?",
       "relevant_passage_id": "7.4.12-c2-s5",
       "retrieved_sources": [
+        "7.4.12-c2-s5",
+        "7.4.13-c2-s5",
         "7.5.9.1-c1-s1",
         "7.5.8-c1-s1",
-        "7.5.3-c2-s1",
-        "7.5.8.1-c1-s1",
-        "7.5.2.2-c1-s1"
+        "7.5.3-c2-s1"
       ],
-      "hit_at_1": false,
-      "hit_at_3": false,
-      "hit_at_5": false,
-      "reciprocal_rank": 0.0
+      "hit_at_1": true,
+      "hit_at_3": true,
+      "hit_at_5": true,
+      "reciprocal_rank": 1.0
     },
     {
       "id": "83",
       "question": "Angry at Leo, Martina repeatedly dumps dead flowers and threatening notes on his doorstep and also tags him in public posts accusing him of crimes, hoping his employer will see them. Which two separate stalking acts in statutes best capture this pattern? The following information is irrelevant to answering the question: In 2013, Leo was convicted of \u201cmanslaughter by unlawful and dangerous act.\u201d During the trial, a jury member asked the judge the following question: \u201cUnder Victorian law, what is the first element of an unlawful and dangerous act causing death and what does it entail? And also, what are the other elements to this offence? And how is it different to negligent manslaughter?\u201d",
       "relevant_passage_id": "7.4.12.1-c2-s1",
       "retrieved_sources": [
-        "7.2.2-c2-s1",
-        "7.2.2.3-c1-s1",
-        "7.2.2-c1-s1",
-        "7.1.4-c2-s2",
-        "7.1.1-c4-s1"
+        "7.4.13.1-c2-s1",
+        "7.4.12.1-c2-s1",
+        "2.3.3-c2-s2",
+        "7.4.13-c1-s1",
+        "7.1.5-c4-s3"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
-      "hit_at_5": false,
-      "reciprocal_rank": 0.1111111111111111
+      "hit_at_3": true,
+      "hit_at_5": true,
+      "reciprocal_rank": 0.5
     },
     {
       "id": "84",
@@ -1343,9 +1343,9 @@
       "relevant_passage_id": "7.4.17-c4-s1",
       "retrieved_sources": [
         "7.4.17-c4-s1",
-        "7.3.24-c5-s2",
         "7.4.8-c2-s3",
-        "7.4.18-c3-s1",
+        "7.3.24-c5-s2",
+        "7.4.18-c4-s1",
         "7.4.8-c2-s2"
       ],
       "hit_at_1": true,
@@ -1359,26 +1359,26 @@
       "relevant_passage_id": "7.4.18-c3-s1",
       "retrieved_sources": [
         "7.3.24-c5-s2",
-        "7.3.24-c2-s1",
         "7.4.18-c3-s1",
+        "7.3.24-c2-s1",
         "7.4.18-c1-s2",
         "7.4.18-c4-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.3333333333333333
+      "reciprocal_rank": 0.5
     },
     {
       "id": "86",
       "question": "A 13-year-old, Hamish, orders a rideshare to a friend\u2019s house after a fight with his parents. The driver, Zoe, picks him up outside his home, asks \u201cAre your parents okay with you going?\u201d, gets a vague shrug, but offers no encouragement and simply follows the entered destination. On these facts, has Zoe taken Hamish away?",
       "relevant_passage_id": "7.4.18-c2-s1",
       "retrieved_sources": [
-        "7.4.18-c3-s1",
         "7.4.18-c1-s2",
         "7.4.18-c4-s1",
-        "7.3.24.1-c1-s1",
-        "7.4.18.1-c1-s1"
+        "7.3.24-c5-s2",
+        "7.3.24-c2-s1",
+        "7.3.24.1-c1-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -1391,47 +1391,47 @@
       "relevant_passage_id": "7.5.1-c3-s1",
       "retrieved_sources": [
         "7.5.12.1-c3-s1",
-        "7.5.1.2-c3-s1",
         "7.5.1.2-c3-s2",
         "7.5.12.1-c3-s2",
-        "7.5.1-c3-s1"
+        "7.5.1.2-c3-s1",
+        "7.5.12-c3-s1"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
-      "hit_at_5": true,
-      "reciprocal_rank": 0.2
+      "hit_at_5": false,
+      "reciprocal_rank": 0.1111111111111111
     },
     {
       "id": "88",
       "question": "How does the definition of \u201cdishonesty\u201d under Commonwealth law differ from that used in Victorian law?",
       "relevant_passage_id": "7.5.1-c4-s1",
       "retrieved_sources": [
-        "7.5.12-c5-s2",
         "7.5.1-c4-s1",
+        "7.5.12-c5-s2",
         "7.5.13.1-c4-s1",
-        "6.2-c10-s1",
-        "7.5.22-c1-s4"
+        "7.5.18-c4-s1",
+        "7.5.10-c5-s1"
       ],
-      "hit_at_1": false,
+      "hit_at_1": true,
       "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.5
+      "reciprocal_rank": 1.0
     },
     {
       "id": "89",
       "question": "What is a good?",
       "relevant_passage_id": "7.5.10-c2-s1",
       "retrieved_sources": [
-        "4.3.1-c1-s2",
-        "4.3-c2-s1",
-        "4.3-c2-s3",
+        "7.5.12.1-c2-s2",
         "7.5.15-c5-s2",
-        "4.3.1-c1-s1"
+        "7.5.10-c3-s1",
+        "7.5.16-c3-s1",
+        "7.5.1.2-c2-s2"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
       "hit_at_5": false,
-      "reciprocal_rank": 0.0
+      "reciprocal_rank": 0.16666666666666666
     },
     {
       "id": "90",
@@ -1439,10 +1439,10 @@
       "relevant_passage_id": "7.5.10-c2-s1",
       "retrieved_sources": [
         "8.15-c4-s3",
+        "7.5.1-c2-s5",
+        "7.5.1-c2-s3",
         "7.5.10-c3-s2",
-        "7.6.3-c3-s8",
-        "7.5.12-c3-s2",
-        "7.5.1-c3-s2"
+        "7.5.12-c2-s3"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -1456,9 +1456,9 @@
       "retrieved_sources": [
         "7.5.14-c2-s6",
         "7.5.14-c2-s5",
-        "7.5.10-c2-s3",
-        "7.5.1-c2-s3",
-        "7.5.12-c4-s9"
+        "7.5.12-c4-s9",
+        "7.5.12-c4-s7",
+        "7.5.1-c2-s3"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -1470,43 +1470,27 @@
       "question": "One element of theft is an intention to permanently deprive the owner of property. Nicholas threatens to smash his neighbour\u2019s car unless she pays him $500 \u201cfor the damage you did last year,\u201d an amount she genuinely owes. He intends to keep the $500 permanently but makes no claim over any other property. On these facts, which offence does his state of mind more clearly support \u2013 theft or blackmail \u2013 and why?",
       "relevant_passage_id": "7.5.15-c3-s1",
       "retrieved_sources": [
-        "7.5.1-c3-s2",
         "7.5.15-c3-s1",
-        "7.5.12-c3-s2",
         "7.5.2-c2-s1",
-        "7.5.1-c3-s1"
+        "7.5.12-c3-s2",
+        "7.5.1-c3-s1",
+        "7.5.1-c3-s2"
       ],
-      "hit_at_1": false,
+      "hit_at_1": true,
       "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.5
+      "reciprocal_rank": 1.0
     },
     {
       "id": "93",
       "question": "Rafi, a former executive of a publicly traded company, phones the current CEO and says, \u201cTransfer $1 million to my account or I\u2019ll leak information that will seriously damage your company's valuation.\u201d Years earlier, Rafi was convicted of assault not involving force. Under Victorian law, what technical label best fits this kind of threat, and which reported case in your materials is cited as authority for treating market-damage threats in this way?",
       "relevant_passage_id": "7.5.15-c4-s2",
       "retrieved_sources": [
-        "7.4.8-c3-s8",
-        "7.4.8-c3-s5",
-        "7.4.8-c3-s7",
-        "7.5.15-c4-s2",
-        "8.10-c7-s3"
-      ],
-      "hit_at_1": false,
-      "hit_at_3": false,
-      "hit_at_5": true,
-      "reciprocal_rank": 0.25
-    },
-    {
-      "id": "94",
-      "question": "Josh deliberately and dishonestly destroys physical bank documents that record a loan he still owes, hoping to improve his own financial position. Which specific offence best captures Josh's conduct?",
-      "relevant_passage_id": "7.5.18-c2-s1",
-      "retrieved_sources": [
-        "7.5.13-c1-s1",
-        "7.5.13.1-c4-s1",
-        "7.5.2-c2-s1",
-        "7.5.12-c1-s1",
-        "7.5.18-c2-s1"
+        "7.4.16.1-c1-s1",
+        "7.4.16.2-c1-s1",
+        "7.4.16-c8-s1",
+        "8.11-c5-s3",
+        "7.5.15-c4-s2"
       ],
       "hit_at_1": false,
       "hit_at_3": false,
@@ -1514,15 +1498,31 @@
       "reciprocal_rank": 0.2
     },
     {
+      "id": "94",
+      "question": "Josh deliberately and dishonestly destroys physical bank documents that record a loan he still owes, hoping to improve his own financial position. Which specific offence best captures Josh's conduct?",
+      "relevant_passage_id": "7.5.18-c2-s1",
+      "retrieved_sources": [
+        "7.5.13-c1-s1",
+        "7.5.2-c2-s1",
+        "7.5.18-c2-s1",
+        "7.5.12-c1-s1",
+        "7.5.1-c1-s1"
+      ],
+      "hit_at_1": false,
+      "hit_at_3": true,
+      "hit_at_5": true,
+      "reciprocal_rank": 0.3333333333333333
+    },
+    {
       "id": "95",
       "question": "Marco transfers cryptocurrency through multiple wallets to make it harder to trace, fully aware it came from a fraud scheme. Under the Victorian \u201cdealing with proceeds of crime\u201d offences, which physical element is clearly satisfied by his conduct, and which highest mental state could be charged on these facts?",
       "relevant_passage_id": "7.5.22-c1-s1",
       "retrieved_sources": [
         "7.5.22-c1-s1",
-        "7.5.22-c1-s5",
-        "7.5.22-c1-s2",
         "7.5.22.1-c1-s1",
-        "7.5.22-c3-s1"
+        "7.5.22.3-c1-s1",
+        "7.5.22.5-c1-s1",
+        "7.5.22.7-c1-s1"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
@@ -1534,16 +1534,16 @@
       "question": "Smith is a dealer, and so is his friend Walter. After some haggling, they agree to swap a quantity of Smith\u2019s cocaine for Walter\u2019s ice. Which case is specifically cited to show that this type of deal amounts to trafficking?",
       "relevant_passage_id": "7.6.1-c3-s7",
       "retrieved_sources": [
-        "7.6.1-c3-s10",
         "7.6.1-c3-s7",
         "7.6.1-c3-s8",
+        "7.6.1-c3-s9",
         "7.6.1-c3-s2",
-        "7.6.1-c3-s9"
+        "7.6.1-c3-s3"
       ],
-      "hit_at_1": false,
+      "hit_at_1": true,
       "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.5
+      "reciprocal_rank": 1.0
     },
     {
       "id": "97",
@@ -1554,7 +1554,7 @@
         "7.6.1.15-c1-s1",
         "7.6.1-c3-s8",
         "7.6.1.15-c1-s2",
-        "7.6.1-c5-s8"
+        "7.6.1-c3-s12"
       ],
       "hit_at_1": false,
       "hit_at_3": true,
@@ -1566,32 +1566,32 @@
       "question": "\u201cThe salt of the abovementioned drugs, derivates and _______\u201d Which word goes in the blank and which act does this phrase belong to?",
       "relevant_passage_id": "7.6.3-c2-s1",
       "retrieved_sources": [
-        "7.6.3-c2-s1",
         "7.6.1-c4-s1",
-        "7.6.1-c5-s1",
+        "7.6.3-c2-s1",
         "9.1.2-c8-s3",
-        "7.6.3.4-c1-s1"
+        "7.6.1-c4-s2",
+        "7.6.1-c5-s1"
       ],
-      "hit_at_1": true,
+      "hit_at_1": false,
       "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 1.0
+      "reciprocal_rank": 0.5
     },
     {
       "id": "99",
       "question": "After a grave insult, Jordan cools off for several hours, then calmly returns and kills. Which state of mind required for provocation is missing on these facts, and what is the technical term for it?",
       "relevant_passage_id": "8.12-c3-s1",
       "retrieved_sources": [
-        "8.7-c4-s2",
         "8.12.1-c4-s1",
-        "8.12-c4-s1",
+        "8.7-c4-s2",
         "8.12-c3-s1",
+        "8.12-c4-s1",
         "8.12-c4-s3"
       ],
       "hit_at_1": false,
-      "hit_at_3": false,
+      "hit_at_3": true,
       "hit_at_5": true,
-      "reciprocal_rank": 0.25
+      "reciprocal_rank": 0.3333333333333333
     },
     {
       "id": "100",
@@ -1599,10 +1599,10 @@
       "relevant_passage_id": "8.13-c2-s1",
       "retrieved_sources": [
         "8.13-c2-s1",
+        "7.3.15.4-c5-s5",
         "5.3.2-c1-s2",
         "5.4.1-c1-s2",
-        "5.2.5-c1-s1",
-        "5.8.4-c1-s2"
+        "7.3.13.9-c4-s3"
       ],
       "hit_at_1": true,
       "hit_at_3": true,
