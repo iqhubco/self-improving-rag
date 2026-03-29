@@ -484,3 +484,18 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - No pandas import needed — can pass plain list of dicts as examples
   - mypy strict mode doesn't require pandas-stubs when you avoid importing pandas directly
 ---
+
+## 2026-03-29 - US-027
+- Extracted evaluators into dedicated `orchestrator/src/orchestrator/evaluation/evaluators.py` module
+- Extracted metrics into dedicated `orchestrator/src/orchestrator/evaluation/metrics.py` module
+- `evaluators.py`: 6 evaluator functions (recall_at_1, recall_at_5, hallucination, faithfulness, answer_relevance, context_relevance) + helpers (_extract_answer, _extract_context, _llm_judge) + ALL_EVALUATORS list
+- `metrics.py`: Metrics dataclass with to_dict(), EVALUATOR_COLUMN_MAP, extract_metrics(experiment_df) function
+- Updated `runner.py` to import from new modules (FailureCase, _extract_failures, _make_task, run_evaluation remain in runner)
+- All evaluators handle missing 'docs' key defensively (score=0 or score=1 for hallucination)
+- Files created: `orchestrator/src/orchestrator/evaluation/evaluators.py`, `orchestrator/src/orchestrator/evaluation/metrics.py`
+- Files changed: `orchestrator/src/orchestrator/evaluation/runner.py`
+- **Learnings for future iterations:**
+  - Evaluators module exports ALL_EVALUATORS list — runner imports it for experiments.run(evaluators=...)
+  - EVALUATOR_COLUMN_MAP in metrics.py maps function names to Metrics field names — keeps column naming convention centralized
+  - runner.py imports _extract_answer from evaluators (used by _extract_failures) — keep helper visibility in mind when splitting modules
+---

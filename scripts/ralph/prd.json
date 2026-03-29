@@ -473,7 +473,7 @@
         "Typecheck passes"
       ],
       "priority": 28,
-      "passes": false,
+      "passes": true,
       "notes": "Reference: /Users/sean/projects/notebooks/lgu/legal-rag-bench.ipynb for recall evaluator pattern. Evaluators are passed as list to ArizeClient.experiments.run(evaluators=[...]). output is the full agent return value (dict with 'docs' and 'messages')."
     },
     {
