@@ -783,6 +783,19 @@
         "LangGraph agent returns improved results when queried via langgraph dev at port 2024"
       ],
       "notes": "Copy the proven search logic from evaluate.py (_hybrid_search, _generate_hyde_passage, _multi_rrf_fuse, etc.) into the agent's async retriever. Adapt sync functions to async (use aiohttp for OpenAI calls). Do NOT change evaluate.py — only update agent code."
+    },
+    {
+      "id": "story-auto-20260329-09",
+      "title": "Widen retrieval candidate pool and tune dedup window for near-miss failures",
+      "passes": false,
+      "priority": 1,
+      "description": "Auto-generated from eval results. Recall@5 is 63% after multi-query. 20 of 37 failures are near-misses where the right section is retrieved but the target passage is deduped out. Currently, kNN retrieves 100 candidates but dedup limits to 10. Widening the dedup window and allowing multiple chunks from the same source section (while still deduping exact source matches) should surface more relevant passages.",
+      "acceptanceCriteria": [
+        "Increase dedup_limit to 15 (from 10) so more candidates survive dedup",
+        "Allow chunks from same section-prefix but different chunk IDs through dedup (dedup on full source ID, not section prefix)",
+        "Re-run evaluation with --hyde --multi-query and show Recall@5 improvement over 63% baseline",
+        "Print before/after metrics in progress.txt"
+      ]
     }
   ]
 }
