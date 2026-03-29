@@ -4,6 +4,7 @@ import asyncio
 import csv
 import io
 import json
+import logging
 import uuid
 from typing import Annotated
 
@@ -12,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from orchestrator.database import DB_DIR, engine, get_db
+from orchestrator.evaluation.dataset import upload_qa_dataset
 from orchestrator.models import Base, Experiment, Iteration
 from orchestrator.schemas import (
     ConfigChangeResponse,
@@ -19,6 +21,8 @@ from orchestrator.schemas import (
     IterationResponse,
     MetricsResponse,
 )
+
+logger = logging.getLogger(__name__)
 
 # Registry of stop events keyed by experiment ID.
 # When an event is set, the background loop for that experiment should halt.
@@ -83,6 +87,15 @@ async def create_experiment(
         qa_dest = experiment_dir / qa_pairs_file.filename
         qa_dest.write_bytes(qa_content)
 
+    # Upload Q&A pairs as Arize dataset
+    dataset_id: str | None = None
+    try:
+        dataset_id = upload_qa_dataset(qa_pairs_list, name)
+    except Exception:
+        logger.warning(
+            "Failed to upload Arize dataset for experiment '%s'", name, exc_info=True
+        )
+
     # Create experiment record
     experiment = Experiment(
         id=experiment_id,
@@ -92,6 +105,7 @@ async def create_experiment(
         corpus_path=str(corpus_dir),
         max_iterations=max_iterations,
         qa_pairs=json.dumps(qa_pairs_list),
+        dataset_id=dataset_id,
     )
     db.add(experiment)
     db.commit()

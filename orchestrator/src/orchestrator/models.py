@@ -35,6 +35,7 @@ class Experiment(Base):
     corpus_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
     max_iterations: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
     qa_pairs: Mapped[str | None] = mapped_column(Text, nullable=True)
+    dataset_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow
     )
