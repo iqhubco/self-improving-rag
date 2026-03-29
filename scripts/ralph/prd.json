@@ -556,7 +556,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 32,
-      "passes": false,
+      "passes": true,
       "notes": "Remove mock data fallback. Dashboard should require a running orchestrator."
     },
     {

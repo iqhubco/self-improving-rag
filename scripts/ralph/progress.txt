@@ -571,3 +571,17 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Stop events must be created before launching the background task to avoid race conditions
   - Resume endpoint must also launch a new background task — just setting status to 'running' without restarting the loop does nothing
 ---
+
+## 2026-03-29 - US-032
+- Connected dashboard to orchestrator API — removed mock data fallback
+- Upload page: wired `handleSubmit` to `store.startExperiment()` with FormData, redirects to `/experiment/:id` on success
+- Upload page: shows loading state on button ("Starting...") and error banner on failure
+- Experiment dashboard: shows error state when API unreachable instead of "Experiment not found"
+- History page: error banner color changed from yellow to red for consistency
+- Store: `fetchExperiment` and `fetchExperiments` no longer fall back to mock data — return null/empty + error message
+- Files changed: `dashboard/src/pages/Upload.tsx`, `dashboard/src/pages/ExperimentDashboard.tsx`, `dashboard/src/pages/History.tsx`, `dashboard/src/store/experimentStore.ts`
+- **Learnings for future iterations:**
+  - Upload form uses `FormData` with `corpus_files` (multiple appends for each file) and `qa_pairs_file` field names matching orchestrator's FastAPI endpoint
+  - `void handleSubmit()` pattern needed for onClick when handleSubmit is async — avoids unhandled promise warning
+  - Mock data types (Experiment, ExperimentStatus) still imported from mockData.ts for type definitions — only the mock data values removed from store
+---
