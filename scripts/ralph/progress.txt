@@ -856,3 +856,26 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - 56% of failures (23/41) are completely wrong sections — may need re-indexing or better embeddings
   - Near-misses (8) suggest marginal ranking improvements could yield ~8% R@5 gain
 ---
+
+## 2026-03-30 00:15 KST - story-auto-20260329-11
+- Implemented passage expansion with neighbor chunk retrieval + cosine re-scoring
+- **Result: R@5=51% (WORSE)** — cosine re-scoring displaces RRF-ranked results
+- Reverted expansion, tried phrase-match BM25 boost: R@5=60% (+1, marginal)
+- Tried key-terms embedding + 5 variants + BM25 signals: R@5=60% (marginal)
+- Tried full multi-signal (7 signals): R@5=58% (WORSE — signal dilution in RRF)
+- **Learning: more search signals ≠ better recall; adding noise dilutes strong signals**
+- Re-indexed with 200-char overlap (self_ralph_v6): R@5=59% (no change)
+- Re-indexed with 3072-dim embeddings (self_ralph_v8): R@5=61% (+2pp)
+- Added HyDE BM25 signal (BM25 search using HyDE passage text): R@5=65% (+6pp!)
+- **Final: R@1=30%, R@5=65%, R@10=71%** (up from R@1=27%, R@5=59%, R@10=67%)
+- Files changed: agent/src/agent/retriever.py (3072 dims + HyDE BM25)
+- Index: self_ralph_v8 (3072-dim, 400-char chunks, 100 overlap)
+- Arize experiment: ralph-story-11-v8-hyde-bm25
+- New story added: story-auto-20260330-01 (query decomposition for wrong-section failures)
+- **Learnings for future iterations:**
+  - 3072-dim embeddings give +2pp over 1024-dim — worth the extra index size
+  - HyDE BM25 (using LLM-generated passage as BM25 query) is a strong complementary signal
+  - Passage expansion with cosine re-scoring HURTS — never override RRF ranking with cosine
+  - More than ~6 RRF signals causes signal dilution; keep signals focused and few
+  - Chunk overlap doesn't help this corpus (100 vs 200 made no difference)
+---
