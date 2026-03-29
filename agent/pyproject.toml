@@ -20,6 +20,7 @@ dependencies = [
     "aiohttp>=3.9.0",
     "opensearch-py[async]>=2.4.0",
     "requests>=2.31.0",
+    "sentence-transformers>=3.0.0",
 ]
 
 
