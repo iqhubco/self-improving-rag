@@ -170,6 +170,9 @@ async def run_experiment(
     from index_pipeline.config import (  # type: ignore[import-not-found]
         IndexPipelineConfig,
     )
+    from index_pipeline.loader import (  # type: ignore[import-not-found]
+        cleanup_old_indexes,
+    )
     from index_pipeline.parser import (  # type: ignore[import-not-found]
         load_parsed,
         parse_corpus,
@@ -332,6 +335,28 @@ async def run_experiment(
                 iter_num,
                 metrics.to_dict(),
             )
+
+            # -- Cleanup old indexes --
+            metrics_by_iter: dict[int, float] = {}
+            all_iters_for_cleanup = (
+                db.query(Iteration)
+                .filter(Iteration.experiment_id == experiment_id)
+                .order_by(Iteration.iteration_number)
+                .all()
+            )
+            for it_cleanup in all_iters_for_cleanup:
+                m_cleanup = it_cleanup.metrics[0] if it_cleanup.metrics else None
+                if m_cleanup and m_cleanup.recall_at_5 is not None:
+                    metrics_by_iter[it_cleanup.iteration_number] = m_cleanup.recall_at_5
+
+            try:
+                await asyncio.to_thread(
+                    cleanup_old_indexes,
+                    experiment_id,
+                    metrics_by_iter,
+                )
+            except Exception:
+                logger.exception("Index cleanup failed (non-fatal)")
 
             if _should_stop(stop_event):
                 logger.info("Stop signal received after evaluation")

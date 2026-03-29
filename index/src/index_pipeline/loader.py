@@ -175,6 +175,78 @@ def _bulk_load(
         logger.info("Bulk load successful: %d chunks", len(chunks))
 
 
+def cleanup_old_indexes(
+    experiment_id: str,
+    metrics_by_iteration: dict[int, float],
+    keep_last: int = 3,
+) -> None:
+    """Delete old OpenSearch indexes, keeping recent and best-performing ones.
+
+    Retains the last ``keep_last`` indexes plus the best-performing index
+    (by Recall@5). All other experiment indexes are deleted.
+
+    Args:
+        experiment_id: Experiment UUID used to identify indexes.
+        metrics_by_iteration: Mapping of iteration number to Recall@5 score.
+        keep_last: Number of most-recent indexes to keep.
+    """
+    client = _get_client()
+    pattern = f"{experiment_id}_iter_*"
+
+    # List all indexes matching this experiment.
+    existing: dict[str, Any] = client.indices.get(
+        index=pattern, ignore_unavailable=True
+    )
+    if not existing:
+        logger.info("No indexes found matching %s", pattern)
+        return
+
+    # Parse iteration numbers from index names.
+    iter_indexes: dict[int, str] = {}
+    for idx_name in existing:
+        # Index name format: {experiment_id}_iter_{n}
+        suffix = idx_name.rsplit("_iter_", 1)
+        if len(suffix) == 2:
+            try:
+                iter_num = int(suffix[1])
+                iter_indexes[iter_num] = idx_name
+            except ValueError:
+                continue
+
+    if not iter_indexes:
+        return
+
+    # Determine which indexes to keep.
+    sorted_iters = sorted(iter_indexes.keys())
+    keep_iters: set[int] = set(sorted_iters[-keep_last:])
+
+    # Find the best-performing iteration by Recall@5.
+    if metrics_by_iteration:
+        best_iter = max(metrics_by_iteration, key=lambda k: metrics_by_iteration[k])
+        keep_iters.add(best_iter)
+
+    # Delete indexes not in the keep set.
+    to_delete = [iter_indexes[n] for n in sorted_iters if n not in keep_iters]
+    kept = [iter_indexes[n] for n in sorted_iters if n in keep_iters]
+
+    if to_delete:
+        logger.info(
+            "Cleaning up %d old indexes for experiment %s",
+            len(to_delete),
+            experiment_id,
+        )
+        for idx_name in to_delete:
+            try:
+                client.indices.delete(index=idx_name)
+                logger.info("  Deleted index: %s", idx_name)
+            except Exception:
+                logger.exception("  Failed to delete index: %s", idx_name)
+    else:
+        logger.info("No indexes to clean up for experiment %s", experiment_id)
+
+    logger.info("Kept indexes: %s", [name for name in kept])
+
+
 def _swap_alias(
     client: OpenSearch,
     new_index: str,
