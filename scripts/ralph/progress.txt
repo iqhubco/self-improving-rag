@@ -585,3 +585,14 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - `void handleSubmit()` pattern needed for onClick when handleSubmit is async — avoids unhandled promise warning
   - Mock data types (Experiment, ExperimentStatus) still imported from mockData.ts for type definitions — only the mock data values removed from store
 ---
+
+## 2026-03-29 - US-033
+- Added `cleanup_old_indexes()` function to `index/src/index_pipeline/loader.py`
+- Function lists all OpenSearch indexes matching `{experiment_id}_iter_*`, keeps the last 3 + best-performing (by Recall@5), deletes the rest
+- Integrated cleanup into orchestrator loop (`orchestrator/src/orchestrator/loop.py`) — runs after metrics are saved each iteration, wrapped in try/except so failures are non-fatal
+- Files changed: `index/src/index_pipeline/loader.py`, `orchestrator/src/orchestrator/loop.py`
+- **Learnings for future iterations:**
+  - OpenSearch `client.indices.get(index=pattern)` accepts wildcards and returns a dict keyed by index name
+  - Cleanup is non-fatal by design — wrapped in try/except so a cleanup failure doesn't abort the experiment loop
+  - Index naming convention `{experiment_id}_iter_{n}` makes pattern-based listing straightforward
+---
