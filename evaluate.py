@@ -13,8 +13,18 @@ import sys
 from typing import Any
 
 from openai import OpenAI
+from sentence_transformers import CrossEncoder
 
 _openai_client: OpenAI | None = None
+_cross_encoder: CrossEncoder | None = None
+
+
+def _get_cross_encoder() -> CrossEncoder:
+    """Get or create a shared CrossEncoder for reranking."""
+    global _cross_encoder  # noqa: PLW0603
+    if _cross_encoder is None:
+        _cross_encoder = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+    return _cross_encoder
 
 
 def _get_openai_client() -> OpenAI:
@@ -79,6 +89,40 @@ def _multi_rrf_fuse(
     return [hit_map[doc_id] for doc_id in sorted_ids]
 
 
+def _rerank_results(
+    query: str,
+    hits: list[dict[str, Any]],
+    top_k: int = 10,
+    cross_encoder_weight: float = 0.05,
+) -> list[dict[str, Any]]:
+    """Rerank hits by blending original rank score with cross-encoder score.
+
+    Uses a weighted combination: (1-w)*rank_score + w*normalized_ce_score
+    so the cross-encoder adjusts rather than replaces the existing ranking.
+    """
+    if not hits:
+        return hits
+    encoder = _get_cross_encoder()
+    passages = [hit["_source"].get("chunk", "") for hit in hits]
+    pairs = [[query, p] for p in passages]
+    ce_scores = encoder.predict(pairs)
+
+    # Normalize cross-encoder scores to [0, 1]
+    ce_min = float(min(ce_scores))
+    ce_max = float(max(ce_scores))
+    ce_range = ce_max - ce_min if ce_max > ce_min else 1.0
+
+    blended: list[tuple[float, dict[str, Any]]] = []
+    for i, hit in enumerate(hits):
+        rank_score = 1.0 / (i + 1)  # rank-based score
+        ce_norm = (float(ce_scores[i]) - ce_min) / ce_range
+        score = (1 - cross_encoder_weight) * rank_score + cross_encoder_weight * ce_norm
+        blended.append((score, hit))
+
+    blended.sort(key=lambda x: x[0], reverse=True)
+    return [hit for _, hit in blended[:top_k]]
+
+
 def _hybrid_search(
     client: Any,
     alias: str,
@@ -86,6 +130,7 @@ def _hybrid_search(
     embedding: list[float],
     top_k: int = 10,
     hyde_embedding: list[float] | None = None,
+    rerank: bool = False,
 ) -> list[dict[str, Any]]:
     """Run hybrid BM25 + kNN search, fuse with RRF, deduplicate by source."""
     knn_body: dict[str, Any] = {
@@ -125,19 +170,25 @@ def _hybrid_search(
 
     fused = _multi_rrf_fuse(result_lists)
 
+    # Deduplicate by source first
     seen: set[str] = set()
-    results: list[dict[str, Any]] = []
+    deduped: list[dict[str, Any]] = []
+    dedup_limit = 30 if rerank else top_k
     for hit in fused:
         source = hit["_source"].get("metadata", {}).get("source", "")
         if source and source in seen:
             continue
         if source:
             seen.add(source)
-        results.append(hit)
-        if len(results) >= top_k:
+        deduped.append(hit)
+        if len(deduped) >= dedup_limit:
             break
 
-    return results
+    if rerank:
+        # Rerank top-20 deduped candidates with cross-encoder, keep top_k
+        deduped = _rerank_results(query, deduped, top_k=top_k)
+
+    return deduped[:top_k]
 
 
 def _load_dataset(path: str) -> list[dict[str, str]]:
@@ -166,7 +217,11 @@ def _load_env() -> None:
 
 
 def evaluate(
-    alias: str, dataset_path: str, output_path: str, use_hyde: bool = False
+    alias: str,
+    dataset_path: str,
+    output_path: str,
+    use_hyde: bool = False,
+    use_rerank: bool = False,
 ) -> dict[str, Any]:
     """Run retrieval evaluation and return metrics dict."""
     from opensearchpy import OpenSearch
@@ -198,7 +253,8 @@ def evaluate(
                 hyde_passage = _generate_hyde_passage(question)
                 hyde_emb = _generate_embedding(hyde_passage)
             results = _hybrid_search(
-                client, alias, question, embedding, hyde_embedding=hyde_emb
+                client, alias, question, embedding,
+                hyde_embedding=hyde_emb, rerank=use_rerank,
             )
 
             sources = [
@@ -257,15 +313,38 @@ def evaluate(
     return metrics
 
 
+def _invoke_langgraph(question: str, base_url: str = "http://127.0.0.1:2024") -> dict[str, Any]:
+    """Invoke the LangGraph agent via HTTP and return the graph output."""
+    import urllib.error
+    import urllib.request
+
+    url = f"{base_url.rstrip('/')}/runs/wait"
+    payload = {
+        "assistant_id": "agent",
+        "input": {"messages": [{"role": "user", "content": question}]},
+    }
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"LangGraph HTTP {e.code}: {detail}") from e
+
+
 def _create_arize_experiment(
     experiment_name: str,
     arize_dataset_id: str,
-    alias: str,
+    langgraph_url: str = "http://127.0.0.1:2024",
 ) -> None:
-    """Run an Arize experiment with task + evaluators against the dataset.
+    """Run an Arize experiment by calling the LangGraph agent.
 
-    Uses ArizeClient.experiments.run() so evaluators register in the Arize UI
-    and the Summary Metrics chart populates automatically.
+    Each task invocation hits the LangGraph server so traces flow through
+    the instrumented agent into Arize.
     """
     import certifi
     os.environ.setdefault("SSL_CERT_FILE", certifi.where())
@@ -273,7 +352,6 @@ def _create_arize_experiment(
 
     from arize import ArizeClient
     from arize.experiments import EvaluationResult
-    from opensearchpy import OpenSearch
 
     api_key = os.environ.get("ARIZE_API_KEY", "")
     if not api_key:
@@ -282,32 +360,22 @@ def _create_arize_experiment(
 
     arize_client = ArizeClient(api_key=api_key, request_verify=False)
 
-    os_client = OpenSearch(
-        hosts=[{"host": os.environ["HOST"], "port": 443}],
-        http_auth=(os.environ["USERNAME"], os.environ["PASSWORD"]),
-        use_ssl=True,
-        verify_certs=True,
-    )
-
     def task(dataset_row: dict[str, Any]) -> dict[str, Any]:
         question = dataset_row.get("question", "")
-        embedding = _generate_embedding(question)
-        hyde_passage = _generate_hyde_passage(question)
-        hyde_emb = _generate_embedding(hyde_passage)
-        results = _hybrid_search(
-            os_client, alias, question, embedding, hyde_embedding=hyde_emb
-        )
-        sources = [
-            hit["_source"].get("metadata", {}).get("source", "")
-            for hit in results
+        return _invoke_langgraph(question, base_url=langgraph_url)
+
+    def _get_sources(output: dict[str, Any]) -> list[str]:
+        docs = output.get("docs", [])
+        return [
+            doc.get("metadata", {}).get("source", "")
+            for doc in docs
         ]
-        return {"sources": sources}
 
     def recall_at_1_evaluator(
         output: dict[str, Any], dataset_row: dict[str, Any]
     ) -> EvaluationResult:
         relevant_id = dataset_row.get("relevant_passage_id", "")
-        sources = output.get("sources", [])
+        sources = _get_sources(output)
         is_hit = relevant_id in sources[:1]
         return EvaluationResult(
             score=float(is_hit),
@@ -319,7 +387,7 @@ def _create_arize_experiment(
         output: dict[str, Any], dataset_row: dict[str, Any]
     ) -> EvaluationResult:
         relevant_id = dataset_row.get("relevant_passage_id", "")
-        sources = output.get("sources", [])
+        sources = _get_sources(output)
         is_hit = relevant_id in sources[:5]
         rank = sources.index(relevant_id) + 1 if is_hit else None
         return EvaluationResult(
@@ -332,7 +400,7 @@ def _create_arize_experiment(
         output: dict[str, Any], dataset_row: dict[str, Any]
     ) -> EvaluationResult:
         relevant_id = dataset_row.get("relevant_passage_id", "")
-        sources = output.get("sources", [])
+        sources = _get_sources(output)
         is_hit = relevant_id in sources[:10]
         rank = sources.index(relevant_id) + 1 if is_hit else None
         return EvaluationResult(
@@ -341,7 +409,7 @@ def _create_arize_experiment(
             explanation=f"relevant: {relevant_id}, rank: {rank}, sources: {sources}",
         )
 
-    print("\nRunning Arize experiment...")
+    print(f"\nRunning Arize experiment via LangGraph at {langgraph_url}...")
     try:
         _experiment, _df = arize_client.experiments.run(
             name=experiment_name,
@@ -357,8 +425,6 @@ def _create_arize_experiment(
         print(f"  Arize experiment '{experiment_name}' complete")
     except Exception as e:
         print(f"  Warning: Arize experiment failed: {e}", file=sys.stderr)
-    finally:
-        os_client.close()
 
 
 def main() -> None:
@@ -381,6 +447,10 @@ def main() -> None:
         "--hyde", action="store_true",
         help="Use HyDE (hypothetical document embedding) for queries",
     )
+    parser.add_argument(
+        "--rerank", action="store_true",
+        help="Rerank candidates with cross-encoder model",
+    )
     args = parser.parse_args()
 
     _load_env()
@@ -394,7 +464,12 @@ def main() -> None:
     print(f"Dataset: {args.dataset}")
     if args.hyde:
         print("Using HyDE (hypothetical document embedding)")
-    metrics = evaluate(args.alias, args.dataset, args.output, use_hyde=args.hyde)
+    if args.rerank:
+        print("Using cross-encoder reranking")
+    metrics = evaluate(
+        args.alias, args.dataset, args.output,
+        use_hyde=args.hyde, use_rerank=args.rerank,
+    )
 
     print("\n=== Evaluation Results ===")
     print(f"  Recall@1:     {metrics['recall_at_1']:.1%}")
@@ -409,7 +484,6 @@ def main() -> None:
         _create_arize_experiment(
             args.experiment_name,
             args.arize_dataset_id,
-            args.alias,
         )
     elif args.experiment_name and not args.arize_dataset_id:
         print("\n  Warning: --experiment-name requires --arize-dataset-id", file=sys.stderr)
