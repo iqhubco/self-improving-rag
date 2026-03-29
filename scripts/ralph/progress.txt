@@ -619,3 +619,14 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Use `# noqa: E402` on imports after early `load_dotenv` calls — this is an intentional pattern, not a code smell
   - `override=False` ensures system env vars take precedence over .env file values
 ---
+
+## 2026-03-29 - US-036
+- Removed sys.path hack from `orchestrator/src/orchestrator/evaluation/runner.py`
+- orchestrator/pyproject.toml already had agent and index-pipeline as editable path dependencies via [tool.uv.sources]
+- loop.py already imported without sys.path hacks; runner.py was the only remaining file with the pattern
+- Verified uv sync installs both packages, typecheck passes, lint passes
+- Files changed: `orchestrator/src/orchestrator/evaluation/runner.py`
+- **Learnings for future iterations:**
+  - The path dependencies were already configured in prior stories (US-034) — this story was mostly cleanup of the last remaining sys.path hack
+  - `# type: ignore[import-not-found]` on cross-package imports is expected since mypy can't resolve editable path deps
+---

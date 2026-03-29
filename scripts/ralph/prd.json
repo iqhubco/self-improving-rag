@@ -619,7 +619,7 @@
         "Typecheck passes"
       ],
       "priority": 36,
-      "passes": false,
+      "passes": true,
       "notes": "Currently loop.py uses sys.path.insert hacks to find sibling packages. This is fragile. The pyproject.toml should use [tool.uv.sources] with path dependencies instead. Note: pyproject.toml may already have been partially updated — verify and clean up."
     },
     {
