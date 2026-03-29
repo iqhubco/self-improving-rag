@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+import asyncio
 import csv
 import io
 import json
@@ -18,6 +19,10 @@ from orchestrator.schemas import (
     IterationResponse,
     MetricsResponse,
 )
+
+# Registry of stop events keyed by experiment ID.
+# When an event is set, the background loop for that experiment should halt.
+stop_events: dict[str, asyncio.Event] = {}
 
 app = FastAPI(title="Self-Improving RAG Orchestrator", version="0.1.0")
 
@@ -255,3 +260,55 @@ def get_experiment(
     if not experiment:
         raise HTTPException(status_code=404, detail="Experiment not found")
     return _experiment_to_response(experiment)
+
+
+_STOPPABLE_STATUSES = {"pending", "running", "indexing", "evaluating", "improving"}
+_RESUMABLE_STATUSES = {"stopped"}
+
+
+@app.post("/experiments/{experiment_id}/stop")
+def stop_experiment(
+    experiment_id: str,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    """Stop a running experiment."""
+    experiment = db.query(Experiment).filter(Experiment.id == experiment_id).first()
+    if not experiment:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+    if experiment.status not in _STOPPABLE_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Experiment cannot be stopped in '{experiment.status}' state",
+        )
+
+    # Signal the background loop to halt
+    event = stop_events.get(experiment_id)
+    if event:
+        event.set()
+
+    experiment.status = "stopped"
+    db.commit()
+    return {"id": experiment_id, "status": "stopped"}
+
+
+@app.post("/experiments/{experiment_id}/resume")
+def resume_experiment(
+    experiment_id: str,
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, str]:
+    """Resume a stopped experiment."""
+    experiment = db.query(Experiment).filter(Experiment.id == experiment_id).first()
+    if not experiment:
+        raise HTTPException(status_code=404, detail="Experiment not found")
+    if experiment.status not in _RESUMABLE_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Experiment cannot be resumed in '{experiment.status}' state",
+        )
+
+    # Reset the stop event so the loop can run
+    stop_events[experiment_id] = asyncio.Event()
+
+    experiment.status = "running"
+    db.commit()
+    return {"id": experiment_id, "status": "running"}
