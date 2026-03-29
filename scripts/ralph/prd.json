@@ -4,6 +4,18 @@
   "description": "Closed-loop RAG system that autonomously improves retrieval and generation quality across iterations, with a real-time dashboard",
   "userStories": [
     {
+      "id": "story-eval-00",
+      "title": "Create RAG evaluation script",
+      "passes": true,
+      "priority": 0,
+      "description": "Create evaluate.py that runs qa_dataset.json against ralphton alias",
+      "acceptanceCriteria": [
+        "evaluate.py exists and runs without error",
+        "outputs eval_results.json with Recall@5, MRR metrics",
+        "uses ralphton alias to query OpenSearch"
+      ]
+    },
+    {
       "id": "US-001",
       "title": "Scaffold dashboard project with Vite + React + TypeScript",
       "description": "As a developer, I need the dashboard project scaffolded so I can start building the UI.",
@@ -655,6 +667,35 @@
       "priority": 38,
       "passes": true,
       "notes": "This validates that the diagnose->prescribe->apply loop actually changes configs and produces different metrics. It does NOT validate that metrics improve (that's the system's job), just that the loop is functional."
+    },
+    {
+      "id": "story-auto-20260329-01",
+      "title": "Switch default retriever to hybrid search (BM25 + kNN with RRF)",
+      "description": "Auto-generated from eval results. Recall@5 was 45%. Issue: default retriever uses pure kNN vector search which misses many legal term-specific queries. BM25 keyword matching would catch exact terminology matches that vector similarity misses.",
+      "acceptanceCriteria": [
+        "Default retriever in agent/src/agent/retriever.py uses hybrid search combining BM25 on chunk field + kNN on embedding field",
+        "Results fused using Reciprocal Rank Fusion (RRF) for balanced scoring",
+        "Returns top 10 documents after fusion and deduplication by source",
+        "Existing kNN-only behavior replaced (not configurable — always hybrid)",
+        "Agent quality checks pass (mypy strict on retriever.py, ruff lint)",
+        "Re-run evaluation and show Recall@5 improvement over 45% baseline"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "The index has a 'chunk' text field (standard analyzer) and 'embedding' knn_vector field. Both can be queried. RRF avoids needing to tune boost weights."
+    },
+    {
+      "id": "story-auto-20260329-02",
+      "title": "Add BM25 text search on metadata.title and metadata.footnotes fields",
+      "description": "Auto-generated from eval results. Recall@5 was 45%. Issue: many missed queries reference specific legal concepts by name (e.g. 'double jeopardy', 'right to silence') that appear in section titles and footnotes but may not be close in vector space to the query.",
+      "acceptanceCriteria": [
+        "Hybrid search includes BM25 queries on metadata.title and metadata.footnotes fields in addition to chunk",
+        "Multi-match or bool query combines all three text fields with appropriate boost weights",
+        "Re-run evaluation and show Recall@5 improvement over previous iteration"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "metadata.title is text type, metadata.footnotes is text type. Both use standard analyzer."
     }
   ]
 }
