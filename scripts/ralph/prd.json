@@ -37,7 +37,7 @@
       "description": "As a user, I want an upload page where I can configure and start a new experiment.",
       "acceptanceCriteria": [
         "Upload page at / with drag-and-drop file zone (accepts CSV and PDF)",
-        "Form fields: experiment name (text input, kebab-case enforced — no spaces allowed, auto-convert on input), domain hint (dropdown: legal, medical, technical docs, general)",
+        "Form fields: experiment name (text input, kebab-case enforced \u2014 no spaces allowed, auto-convert on input), domain hint (dropdown: legal, medical, technical docs, general)",
         "Q&A pairs upload section (accepts CSV only) with row count display after parsing",
         "Settings section: max iterations (number input, default 10)",
         "Start Experiment button (disabled until name + corpus file(s) + Q&A CSV provided)",
@@ -453,7 +453,7 @@
       ],
       "priority": 26,
       "passes": true,
-      "notes": "Reference implementation: /Users/sean/projects/notebooks/lgu/legal-rag-bench.ipynb. Use Arize Python SDK v8 (ArizeClient). Experiment names must be unique — use {experiment_name}_iter_{n} as incrementing postfix. Dataset rows have 'question', 'answer', 'relevant_passage_id' columns directly."
+      "notes": "Reference implementation: /Users/sean/projects/notebooks/lgu/legal-rag-bench.ipynb. Use Arize Python SDK v8 (ArizeClient). Experiment names must be unique \u2014 use {experiment_name}_iter_{n} as incrementing postfix. Dataset rows have 'question', 'answer', 'relevant_passage_id' columns directly."
     },
     {
       "id": "US-026b",
@@ -511,7 +511,7 @@
       "acceptanceCriteria": [
         "improvement/prescriber.py with prescribe(diagnosis, current_index_config, current_agent_config, history) -> ImprovementPlan function",
         "ImprovementPlan contains list of up to 3 ConfigChange objects (target, parameter, old_value, new_value, rationale)",
-        "Valid changes include switching LLM model (e.g. gpt-4o-mini -> claude-sonnet-4-6, gpt-5.4-mini, gpt-5.4) and embedding model (e.g. text-embedding-3-small -> text-embedding-3-large) — agent has API keys for both OpenAI and Anthropic",
+        "Valid changes include switching LLM model (e.g. gpt-4o-mini -> claude-sonnet-4-6, gpt-5.4-mini, gpt-5.4) and embedding model (e.g. text-embedding-3-small -> text-embedding-3-large) \u2014 agent has API keys for both OpenAI and Anthropic",
         "Enforces: max 3 changes per iteration",
         "Enforces: no rollback of changes that showed metric gains (checks history)",
         "apply_improvements(index_config, agent_config, plan) -> tuple[IndexPipelineConfig, AgentConfig] applies the plan",
@@ -632,7 +632,7 @@
       ],
       "priority": 36,
       "passes": true,
-      "notes": "Currently loop.py uses sys.path.insert hacks to find sibling packages. This is fragile. The pyproject.toml should use [tool.uv.sources] with path dependencies instead. Note: pyproject.toml may already have been partially updated — verify and clean up."
+      "notes": "Currently loop.py uses sys.path.insert hacks to find sibling packages. This is fragile. The pyproject.toml should use [tool.uv.sources] with path dependencies instead. Note: pyproject.toml may already have been partially updated \u2014 verify and clean up."
     },
     {
       "id": "US-037",
@@ -649,7 +649,7 @@
       ],
       "priority": 37,
       "passes": true,
-      "notes": "This validates that indexing, evaluation, and metric collection all work end-to-end. Use max_iterations=1 to keep it fast — we just need to verify the pipeline completes without errors. The script should use the orchestrator's .env for config."
+      "notes": "This validates that indexing, evaluation, and metric collection all work end-to-end. Use max_iterations=1 to keep it fast \u2014 we just need to verify the pipeline completes without errors. The script should use the orchestrator's .env for config."
     },
     {
       "id": "US-038",
@@ -681,7 +681,7 @@
       ],
       "priority": 1,
       "passes": true,
-      "notes": "Only modify evaluate.py _hybrid_search() and _rrf_fuse(). Do NOT touch agent/src/agent/retriever.py — that file is for the LangGraph agent UI, not the eval script."
+      "notes": "Only modify evaluate.py _hybrid_search() and _rrf_fuse(). Do NOT touch agent/src/agent/retriever.py \u2014 that file is for the LangGraph agent UI, not the eval script."
     },
     {
       "id": "story-auto-20260329-02",
@@ -716,7 +716,7 @@
       "title": "Test index enrichment strategies for recall improvement",
       "passes": true,
       "priority": 1,
-      "description": "Tested multiple index enrichment strategies against 56% baseline. FINDINGS: (1) 300-char+title prefix→53% (too many chunks, title dilutes embedding signal), (2) 400-char+title prefix→50% (title makes chunk embeddings less discriminative), (3) 400-char+footnote enrichment→48% (footnotes add noise). All enrichments HURT recall. Root cause: 28/50 failures are near-misses (right section, wrong passage) — this is a RANKING problem, not an INDEXING problem. Reverted to self_ralph_v1 (400-char, no enrichment).",
+      "description": "Tested multiple index enrichment strategies against 56% baseline. FINDINGS: (1) 300-char+title prefix\u219253% (too many chunks, title dilutes embedding signal), (2) 400-char+title prefix\u219250% (title makes chunk embeddings less discriminative), (3) 400-char+footnote enrichment\u219248% (footnotes add noise). All enrichments HURT recall. Root cause: 28/50 failures are near-misses (right section, wrong passage) \u2014 this is a RANKING problem, not an INDEXING problem. Reverted to self_ralph_v1 (400-char, no enrichment).",
       "acceptanceCriteria": [
         "Tested 3 enrichment approaches (300-char+title, 400-char+title, 400-char+footnotes)",
         "Added --title-prefix and --footnote-enrichment flags to reindex.py",
@@ -730,7 +730,7 @@
       "title": "Add HyDE multi-signal search to improve retrieval ranking",
       "passes": true,
       "priority": 1,
-      "description": "Auto-generated from eval results. Recall@5 was 56%. Tried RRF tuning (k=30), dedup relaxation, BM25 weight boosting, larger chunks (800-char) — none improved recall. Root cause: scenario-based queries are semantically distant from bench book passages. Solution: HyDE (Hypothetical Document Embedding) generates a passage-like answer first, embeds it, and fuses 3 signals (query kNN + HyDE kNN + BM25) via multi-list RRF.",
+      "description": "Auto-generated from eval results. Recall@5 was 56%. Tried RRF tuning (k=30), dedup relaxation, BM25 weight boosting, larger chunks (800-char) \u2014 none improved recall. Root cause: scenario-based queries are semantically distant from bench book passages. Solution: HyDE (Hypothetical Document Embedding) generates a passage-like answer first, embeds it, and fuses 3 signals (query kNN + HyDE kNN + BM25) via multi-list RRF.",
       "acceptanceCriteria": [
         "Add _generate_hyde_passage() using gpt-4o-mini to generate hypothetical bench book passage",
         "Add _multi_rrf_fuse() supporting N weighted result lists",
@@ -782,19 +782,33 @@
         "Agent quality checks pass (mypy strict on retriever.py, ruff lint)",
         "LangGraph agent returns improved results when queried via langgraph dev at port 2024"
       ],
-      "notes": "Copy the proven search logic from evaluate.py (_hybrid_search, _generate_hyde_passage, _multi_rrf_fuse, etc.) into the agent's async retriever. Adapt sync functions to async (use aiohttp for OpenAI calls). Do NOT change evaluate.py — only update agent code."
+      "notes": "Copy the proven search logic from evaluate.py (_hybrid_search, _generate_hyde_passage, _multi_rrf_fuse, etc.) into the agent's async retriever. Adapt sync functions to async (use aiohttp for OpenAI calls). Do NOT change evaluate.py \u2014 only update agent code."
     },
     {
-      "id": "story-auto-20260329-09",
-      "title": "Widen retrieval candidate pool and tune dedup window for near-miss failures",
-      "passes": false,
-      "priority": 1,
-      "description": "Auto-generated from eval results. Recall@5 is 63% after multi-query. 20 of 37 failures are near-misses where the right section is retrieved but the target passage is deduped out. Currently, kNN retrieves 100 candidates but dedup limits to 10. Widening the dedup window and allowing multiple chunks from the same source section (while still deduping exact source matches) should surface more relevant passages.",
+      "id": "story-auto-20260329-10",
+      "title": "Run baseline Arize experiment and identify top failure patterns",
+      "passes": true,
+      "priority": 0,
+      "description": "Run a fresh Arize experiment via the LangGraph agent to establish a baseline with the current agent code (which includes hybrid search, HyDE, and multi-query). Analyze the failure patterns from the experiment results to identify the highest-impact improvements for agent retrieval or index pipeline.",
       "acceptanceCriteria": [
-        "Increase dedup_limit to 15 (from 10) so more candidates survive dedup",
-        "Allow chunks from same section-prefix but different chunk IDs through dedup (dedup on full source ID, not section prefix)",
-        "Re-run evaluation with --hyde --multi-query and show Recall@5 improvement over 63% baseline",
-        "Print before/after metrics in progress.txt"
+        "scripts/run_experiment.py exists and runs successfully",
+        "Arize experiment 'ralph-baseline-20260329' created with 100 runs and 3 evaluators",
+        "Failure analysis documented in progress.txt: count of failures, top failure patterns, whether issues are agent-side or index-side",
+        "At least one new story added targeting the top failure pattern"
+      ]
+    },
+    {
+      "id": "story-auto-20260329-11",
+      "title": "Implement passage expansion with neighbor chunk retrieval",
+      "passes": false,
+      "priority": 0,
+      "description": "Auto-generated from Arize experiment ralph-baseline-20260329. Recall@5 was 59%. 18/41 failures are right-section-wrong-chunk (12 adjacent chunk + 6 same section). After initial retrieval and dedup, expand each result by fetching neighboring chunks from the same section in OpenSearch. Re-rank the expanded set to surface the most relevant passage. This addresses the largest addressable failure category without re-indexing.",
+      "acceptanceCriteria": [
+        "After dedup, for each retrieved chunk, fetch +-2 neighbor chunks from the same section via OpenSearch query on metadata.source prefix",
+        "Re-score expanded candidates using cosine similarity against query embedding",
+        "Return top-10 after re-scoring",
+        "Agent quality checks pass (mypy, ruff)",
+        "Re-run Arize experiment and show Recall@5 improvement over 59% baseline"
       ]
     }
   ]

@@ -3,7 +3,10 @@ Started: Sun Mar 29 12:10:56 KST 2026
 ---
 
 ## Codebase Patterns
-- evaluate.py: run via `cd agent && uv run python ../evaluate.py --alias ralphton --dataset ../qa_dataset.json --output ../eval_results.json`
+- Evaluation: run `cd agent && uv run python ../scripts/run_experiment.py "ralph-<story-id>"` — calls LangGraph agent at port 2024, generates traces in Arize `ralphton-sean` project, creates experiment in `legal-rag-qa-dataset`. Do NOT use evaluate.py.
+- Arize dataset ID: RGF0YXNldDozMzcyODU6WXM3cA== (legal-rag-qa-dataset, 100 examples)
+- ArizeClient setup: `request_verify=False`, set SSL_CERT_FILE and REQUESTS_CA_BUNDLE via certifi before importing
+- Analyze failures: `ax experiments export <ID> --stdout` (set SSL_CERT_FILE for ax CLI too)
 - Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03), 56% confirmed after enrichment experiments (story-auto-20260329-04), 58% after HyDE multi-signal search (story-auto-20260329-05), 59% after cross-encoder reranking (story-auto-20260329-06), 63% after multi-query retrieval (story-auto-20260329-07)
 - Cross-encoder reranking (ms-marco-MiniLM-L-6-v2): provides negligible improvement (+1pt) for legal text. Full reranking HURTS badly (34%), blended with weight=0.05 gives marginal improvement. Not worth the latency for this corpus.
 - Dedup-before-rerank: always dedup by source first, then rerank. Reranking raw fused results removes relevant sources that survive dedup.
@@ -835,4 +838,21 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - aiohttp.ClientSession should be shared across multiple API calls for connection reuse
   - asyncio.gather is effective for parallelizing independent embedding/LLM calls
   - The agent retriever uses INDEX env var as the alias name, matching the ralphton alias pattern
+---
+
+## 2026-03-29 21:35 KST - story-auto-20260329-10
+- Ran baseline Arize experiment (ralph-baseline-20260329) with current agent code
+- Created scripts/run_experiment.py for reproducible Arize experiments
+- Experiment: 100 runs, 3 evaluators (recall@1, recall@5, recall@10), 0 errors
+- Results: Recall@1=27%, Recall@5=59%, Recall@10=67%
+- Failure analysis (41 R@5 failures):
+  - 23 completely wrong section (search returns unrelated sections)
+  - 12 adjacent chunk (right section, off by 1-2 chunks)
+  - 6 right section, wrong chunk (same section, different chunk number)
+  - 8 near-misses (relevant at rank 6-8, just outside top-5)
+- New story added: story-auto-20260329-11 (passage expansion with neighbor chunk retrieval)
+- **Learnings for future iterations:**
+  - 44% of failures (18/41) are "right area, wrong chunk" — addressable via passage expansion
+  - 56% of failures (23/41) are completely wrong sections — may need re-indexing or better embeddings
+  - Near-misses (8) suggest marginal ranking improvements could yield ~8% R@5 gain
 ---
