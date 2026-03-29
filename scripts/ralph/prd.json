@@ -827,7 +827,7 @@
     {
       "id": "story-auto-20260330-02",
       "title": "Re-index with heading-based chunking and section hierarchy metadata",
-      "passes": false,
+      "passes": true,
       "priority": 0,
       "description": "Auto-generated from experiment analysis. R@5 is 65%. Agent-side retrieval improvements have hit diminishing returns (multiple approaches tried, all <2pp improvement). The index is the bottleneck. Current index uses fixed 400-char RecursiveCharacterTextSplitter chunks. Try heading-based chunking that respects document section boundaries, plus add section_path metadata field for better BM25 matching on section hierarchy.",
       "acceptanceCriteria": [

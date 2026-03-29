@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Re-index the legal-rag-bench corpus into OpenSearch with configurable chunking.
 
-Uses RecursiveCharacterTextSplitter for chunking, text-embedding-3-large for
-embeddings (1024 dims), and blue/green deployment with alias swapping.
+Uses RecursiveCharacterTextSplitter (or heading-based splitting) for chunking,
+text-embedding-3-large for embeddings (3072 dims), and blue/green deployment
+with alias swapping.
 """
 
 import argparse
 import csv
 import json
 import os
+import re
 import sys
 import time
 from typing import Any
@@ -65,7 +67,7 @@ def _get_next_index_name(client: OpenSearch, prefix: str = "self_ralph") -> str:
     return f"{prefix}_v{next_v}"
 
 
-def _create_index(client: OpenSearch, index_name: str, dims: int = 1024) -> None:
+def _create_index(client: OpenSearch, index_name: str, dims: int = 3072) -> None:
     """Create OpenSearch index with kNN vector field."""
     body: dict[str, Any] = {
         "settings": {
@@ -94,6 +96,7 @@ def _create_index(client: OpenSearch, index_name: str, dims: int = 1024) -> None
                         "source": {"type": "keyword"},
                         "title": {"type": "text"},
                         "footnotes": {"type": "text"},
+                        "section_path": {"type": "text"},
                     }
                 },
             }
@@ -110,21 +113,87 @@ def _load_corpus(corpus_path: str) -> list[dict[str, str]]:
         return list(reader)
 
 
+def _derive_section_path(title: str) -> str:
+    """Derive hierarchical section path from a numbered title.
+
+    E.g. "7.3.18.1 Child under aged 16" -> "7 > 7.3 > 7.3.18 > 7.3.18.1"
+    """
+    m = re.match(r"([\d.]+)", title)
+    if not m:
+        return title.strip()
+    num = m.group(1).rstrip(".")
+    parts = num.split(".")
+    return " > ".join(".".join(parts[: i + 1]) for i in range(len(parts)))
+
+
+def _split_heading_based(
+    text: str,
+    chunk_size: int,
+    chunk_overlap: int,
+) -> list[tuple[str, str]]:
+    """Split text at markdown heading boundaries.
+
+    Returns (heading, body) tuples. If a section exceeds chunk_size,
+    it is further split using RecursiveCharacterTextSplitter.
+    """
+    fallback = RecursiveCharacterTextSplitter(
+        chunk_size=chunk_size,
+        chunk_overlap=chunk_overlap,
+        separators=["\n\n", "\n", ". ", " ", ""],
+    )
+
+    lines = text.split("\n")
+    sections: list[tuple[str, list[str]]] = []
+    current_heading = ""
+    current_lines: list[str] = []
+
+    for line in lines:
+        if line.strip().startswith("#"):
+            if current_lines or current_heading:
+                sections.append((current_heading, current_lines))
+            current_heading = line.strip()
+            current_lines = []
+        else:
+            current_lines.append(line)
+
+    if current_lines or current_heading:
+        sections.append((current_heading, current_lines))
+
+    result: list[tuple[str, str]] = []
+    for heading, body_lines in sections:
+        body = "\n".join(body_lines).strip()
+        section_text = f"{heading}\n{body}".strip() if heading else body
+        if not section_text:
+            continue
+
+        if len(section_text) <= chunk_size:
+            result.append((heading, section_text))
+        else:
+            sub_texts = fallback.split_text(section_text)
+            for sub_text in sub_texts:
+                result.append((heading, sub_text))
+
+    return result
+
+
 def _chunk_corpus(
     docs: list[dict[str, str]],
     chunk_size: int,
     chunk_overlap: int,
     title_prefix: bool = False,
     footnote_enrichment: bool = False,
+    heading_based: bool = False,
 ) -> list[dict[str, Any]]:
     """Split corpus documents into chunks, preserving metadata.
+
+    When heading_based is True, splits at markdown heading boundaries
+    instead of using fixed character splitting.
 
     When title_prefix is True, the section title is prepended to each
     individual chunk so that every chunk carries its section context.
 
     When footnote_enrichment is True, footnotes are appended to each
-    chunk. Footnotes contain passage-specific legal references that
-    help differentiate similar passages from the same section.
+    chunk.
     """
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
@@ -138,48 +207,79 @@ def _chunk_corpus(
         title = doc.get("title", "")
         source_id = doc.get("id", "")
         footnotes = doc.get("footnotes", "")
+        section_path = _derive_section_path(title)
 
-        # Chunk the raw text (without title) so chunks are clean
-        split_texts = splitter.split_text(text)
-
-        for i, chunk_text in enumerate(split_texts):
-            enriched_text = chunk_text
-
-            # Prepend title to each chunk for embedding context
-            if title_prefix and title:
-                enriched_text = f"{title}\n\n{enriched_text}"
-
-            # Append footnotes for passage-specific context
-            if footnote_enrichment and footnotes:
-                enriched_text = f"{enriched_text}\n\nFootnotes: {footnotes}"
-
-            chunks.append({
-                "chunk": enriched_text,
-                "metadata": {
-                    "source": source_id,
-                    "title": title,
-                    "footnotes": footnotes,
-                },
-                "chunk_index": i,
-            })
+        if heading_based:
+            sections = _split_heading_based(text, chunk_size, chunk_overlap)
+            for i, (_heading, chunk_text) in enumerate(sections):
+                enriched_text = chunk_text
+                if title_prefix and title:
+                    enriched_text = f"{title}\n\n{enriched_text}"
+                if footnote_enrichment and footnotes:
+                    enriched_text = f"{enriched_text}\n\nFootnotes: {footnotes}"
+                chunks.append({
+                    "chunk": enriched_text,
+                    "metadata": {
+                        "source": source_id,
+                        "title": title,
+                        "footnotes": footnotes,
+                        "section_path": section_path,
+                    },
+                    "chunk_index": i,
+                })
+        else:
+            split_texts = splitter.split_text(text)
+            for i, chunk_text in enumerate(split_texts):
+                enriched_text = chunk_text
+                if title_prefix and title:
+                    enriched_text = f"{title}\n\n{enriched_text}"
+                if footnote_enrichment and footnotes:
+                    enriched_text = f"{enriched_text}\n\nFootnotes: {footnotes}"
+                chunks.append({
+                    "chunk": enriched_text,
+                    "metadata": {
+                        "source": source_id,
+                        "title": title,
+                        "footnotes": footnotes,
+                        "section_path": section_path,
+                    },
+                    "chunk_index": i,
+                })
 
     return chunks
 
 
 def _embed_chunks(
-    chunks: list[dict[str, Any]], batch_size: int = 100
+    chunks: list[dict[str, Any]],
+    batch_size: int = 100,
+    contextual_embed: bool = False,
 ) -> list[dict[str, Any]]:
-    """Generate embeddings for all chunks using OpenAI."""
+    """Generate embeddings for all chunks using OpenAI.
+
+    When contextual_embed is True, the embedding input is the section title
+    prepended to the chunk text, giving kNN search section context without
+    modifying the stored chunk text (which stays clean for BM25).
+    """
     client = OpenAI()
     total = len(chunks)
 
     for i in range(0, total, batch_size):
         batch = chunks[i : i + batch_size]
-        texts = [c["chunk"] for c in batch]
+        if contextual_embed:
+            texts = []
+            for c in batch:
+                title = c.get("metadata", {}).get("title", "")
+                chunk_text = c["chunk"]
+                if title:
+                    texts.append(f"{title}\n\n{chunk_text}")
+                else:
+                    texts.append(chunk_text)
+        else:
+            texts = [c["chunk"] for c in batch]
         resp = client.embeddings.create(
             model="text-embedding-3-large",
             input=texts,
-            dimensions=1024,
+            dimensions=3072,
         )
         for j, embedding_data in enumerate(resp.data):
             chunks[i + j]["embedding"] = embedding_data.embedding
@@ -257,6 +357,16 @@ def main() -> None:
         help="Append footnotes to each chunk before embedding",
     )
     parser.add_argument(
+        "--heading-based",
+        action="store_true",
+        help="Use heading-based chunking instead of recursive character splitting",
+    )
+    parser.add_argument(
+        "--contextual-embed",
+        action="store_true",
+        help="Prepend section title to chunk text for embedding only (not stored)",
+    )
+    parser.add_argument(
         "--skip-swap", action="store_true", help="Skip alias swap (for testing)"
     )
     args = parser.parse_args()
@@ -286,6 +396,7 @@ def main() -> None:
         chunks = _chunk_corpus(
             docs, args.chunk_size, args.chunk_overlap,
             args.title_prefix, args.footnote_enrichment,
+            args.heading_based,
         )
         print(f"Created {len(chunks)} chunks")
 
@@ -295,7 +406,7 @@ def main() -> None:
         # 4. Embed chunks
         print("\nEmbedding chunks...")
         start = time.time()
-        chunks = _embed_chunks(chunks)
+        chunks = _embed_chunks(chunks, contextual_embed=args.contextual_embed)
         elapsed = time.time() - start
         print(f"Embedding took {elapsed:.1f}s")
 
@@ -324,6 +435,8 @@ def main() -> None:
             "total_chunks": len(chunks),
             "title_prefix": args.title_prefix,
             "footnote_enrichment": args.footnote_enrichment,
+            "heading_based": args.heading_based,
+            "contextual_embed": args.contextual_embed,
         }, indent=2))
 
     finally:
