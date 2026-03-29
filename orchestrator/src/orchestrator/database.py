@@ -1,5 +1,6 @@
 """SQLite database engine and session management."""
 
+from collections.abc import Generator
 from pathlib import Path
 
 from sqlalchemy import create_engine
@@ -13,10 +14,10 @@ engine = create_engine(f"sqlite:///{DB_PATH}", echo=False)
 SessionLocal = sessionmaker(bind=engine, class_=Session)
 
 
-def get_db() -> Session:
+def get_db() -> Generator[Session, None, None]:
     """Yield a database session and close it after use."""
     db = SessionLocal()
     try:
-        return db
+        yield db
     finally:
         db.close()
