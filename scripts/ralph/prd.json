@@ -573,6 +573,88 @@
       "priority": 33,
       "passes": true,
       "notes": ""
+    },
+    {
+      "id": "US-034",
+      "title": "Make agent importable without Arize env vars",
+      "description": "As an orchestrator, I need to import agent.config and agent.graph without Arize tracing crashing at import time when ARIZE_SPACE_ID/ARIZE_API_KEY are not set.",
+      "acceptanceCriteria": [
+        "agent/__init__.py guards the instrumentation import so it only runs when ARIZE_SPACE_ID and ARIZE_API_KEY are both set in the environment",
+        "agent/instrumentation.py handles missing env vars gracefully (log warning, skip registration) instead of raising ValueError",
+        "Importing agent.config or agent.graph works without any Arize env vars set",
+        "When Arize env vars ARE set, tracing still initializes correctly",
+        "langgraph dev still works (existing agent functionality preserved)",
+        "Typecheck passes"
+      ],
+      "priority": 34,
+      "passes": false,
+      "notes": "Currently agent/__init__.py unconditionally imports agent.instrumentation which calls arize.otel.register() at module level. This crashes with ValueError if ARIZE_SPACE_ID is missing. The orchestrator imports agent.config in loop.py and hits this crash."
+    },
+    {
+      "id": "US-035",
+      "title": "Add .env file loading to orchestrator startup",
+      "description": "As a developer, I want the orchestrator to automatically load environment variables from .env files so I don't need to manually source them.",
+      "acceptanceCriteria": [
+        "Add python-dotenv to orchestrator dependencies",
+        "On FastAPI startup, load orchestrator/.env if it exists (using dotenv.load_dotenv)",
+        "Also load agent/.env if it exists (for OPENAI_API_KEY, HOST, USERNAME, PASSWORD, INDEX)",
+        "Environment variables from .env are available via os.environ throughout the app",
+        "Existing env vars are NOT overridden (system env takes precedence)",
+        "Typecheck passes"
+      ],
+      "priority": 35,
+      "passes": false,
+      "notes": "Currently the orchestrator reads env vars via os.environ.get() but never loads .env files. Users must manually run 'source .env' or use 'uv run --env-file .env'. The agent and index .env files contain: OPENAI_API_KEY, HOST, USERNAME, PASSWORD, INDEX, ARIZE_SPACE_ID, ARIZE_API_KEY, ANTHROPIC_API_KEY."
+    },
+    {
+      "id": "US-036",
+      "title": "Add orchestrator path dependencies for agent and index-pipeline",
+      "description": "As a developer, I need the orchestrator to declare agent and index-pipeline as path dependencies so they are installed in its venv.",
+      "acceptanceCriteria": [
+        "orchestrator/pyproject.toml lists agent and index-pipeline as dependencies",
+        "tool.uv.sources configures both as editable path dependencies pointing to ../agent and ../index",
+        "uv sync in orchestrator/ installs both packages without errors",
+        "loop.py can import agent.config.AgentConfig, index_pipeline.config.IndexPipelineConfig, index_pipeline.pipeline.run_pipeline without sys.path hacks",
+        "Remove the sys.path manipulation block from loop.py (lines that insert index/src and agent/src into sys.path)",
+        "Typecheck passes"
+      ],
+      "priority": 36,
+      "passes": false,
+      "notes": "Currently loop.py uses sys.path.insert hacks to find sibling packages. This is fragile. The pyproject.toml should use [tool.uv.sources] with path dependencies instead. Note: pyproject.toml may already have been partially updated — verify and clean up."
+    },
+    {
+      "id": "US-037",
+      "title": "End-to-end smoke test: run single iteration via orchestrator",
+      "description": "As a developer, I need to verify the full loop works by running a single iteration end-to-end.",
+      "acceptanceCriteria": [
+        "Create a test script or management command: scripts/smoke_test.py",
+        "Script starts the orchestrator, creates an experiment with legal-rag-bench corpus and QA CSV (from index/ directory), max_iterations=1",
+        "Script polls GET /experiments/{id} until status is 'completed' or 'error' (timeout after 10 minutes)",
+        "On completion, prints: final status, iteration count, all 6 metric values",
+        "On error, prints the error and exits with non-zero code",
+        "Script can be run with: uv run python scripts/smoke_test.py",
+        "Document in CLAUDE.md how to run the smoke test"
+      ],
+      "priority": 37,
+      "passes": false,
+      "notes": "This validates that indexing, evaluation, and metric collection all work end-to-end. Use max_iterations=1 to keep it fast — we just need to verify the pipeline completes without errors. The script should use the orchestrator's .env for config."
+    },
+    {
+      "id": "US-038",
+      "title": "End-to-end improvement loop: run 3 iterations and verify metric changes",
+      "description": "As a developer, I need to verify the full improvement loop works by running multiple iterations and confirming the diagnoser/prescriber produce meaningful config changes.",
+      "acceptanceCriteria": [
+        "Extend smoke_test.py with a --iterations flag (default 1, set to 3 for this test)",
+        "After completion, print per-iteration metrics in a table format",
+        "Print config changes made at each iteration",
+        "Verify that at least one config parameter changed between iteration 1 and iteration 2",
+        "Verify that metrics are non-zero for all 6 metrics in every iteration",
+        "Script exits 0 only if all verifications pass",
+        "Results are saved to scripts/smoke_test_results.json for inspection"
+      ],
+      "priority": 38,
+      "passes": false,
+      "notes": "This validates that the diagnose->prescribe->apply loop actually changes configs and produces different metrics. It does NOT validate that metrics improve (that's the system's job), just that the loop is functional."
     }
   ]
 }

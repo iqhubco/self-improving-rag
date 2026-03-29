@@ -6,7 +6,16 @@ import io
 import json
 import logging
 import uuid
+from pathlib import Path
 from typing import Annotated
+
+from dotenv import load_dotenv
+
+# Load .env files: orchestrator's own, then agent's (for OpenSearch/OpenAI keys).
+_ORCHESTRATOR_DIR = Path(__file__).resolve().parents[2]
+_REPO_ROOT = _ORCHESTRATOR_DIR.parent
+load_dotenv(_ORCHESTRATOR_DIR / ".env", override=False)
+load_dotenv(_REPO_ROOT / "agent" / ".env", override=False)
 
 from fastapi import (
     BackgroundTasks,

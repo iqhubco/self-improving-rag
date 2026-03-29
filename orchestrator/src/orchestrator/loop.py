@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -24,12 +23,8 @@ from orchestrator.models import Experiment, Iteration, Metric
 
 logger = logging.getLogger(__name__)
 
-# Ensure index pipeline and agent packages are importable.
-_REPO_ROOT = Path(__file__).resolve().parents[4]
-for _sub in ("index/src", "agent/src"):
-    _path = str(_REPO_ROOT / _sub)
-    if _path not in sys.path:
-        sys.path.insert(0, _path)
+# agent and index-pipeline are installed as editable path dependencies
+# via [tool.uv.sources] in pyproject.toml.
 
 # Convergence threshold: less than 2% improvement across all metrics.
 _CONVERGENCE_THRESHOLD = 0.02
