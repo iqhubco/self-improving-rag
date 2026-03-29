@@ -608,3 +608,14 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - The instrumentation module already had a guard — the issue was only in `__init__.py` doing an unconditional import
   - Double-guard pattern (both `__init__.py` and `instrumentation.py`) ensures safe imports from any entry point
 ---
+
+## 2026-03-29 - US-035
+- Fixed E402 lint errors in `orchestrator/src/orchestrator/main.py` by adding `# noqa: E402` to imports after `load_dotenv` calls
+- The `.env` loading was already implemented (dotenv loads orchestrator/.env and agent/.env with `override=False`)
+- `python-dotenv>=1.2.2` was already in pyproject.toml dependencies
+- Files changed: `orchestrator/src/orchestrator/main.py`
+- **Learnings for future iterations:**
+  - The `load_dotenv` calls must be before other imports because `orchestrator.loop` imports agent modules that read env vars at import time
+  - Use `# noqa: E402` on imports after early `load_dotenv` calls — this is an intentional pattern, not a code smell
+  - `override=False` ensures system env vars take precedence over .env file values
+---
