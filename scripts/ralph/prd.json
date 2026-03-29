@@ -836,6 +836,19 @@
         "Agent quality checks pass (mypy, ruff)",
         "Re-run Arize experiment and show Recall@5 improvement over 65% baseline"
       ]
+    },
+    {
+      "id": "story-auto-20260330-03",
+      "title": "Late interaction reranking with ColBERT-style token-level scoring",
+      "passes": false,
+      "priority": 0,
+      "description": "Auto-generated from experiment ralph-story-auto-20260330-02-v3. Recall@5 is 66%. Near-miss failures (right section, wrong passage) remain the dominant pattern. Previous attempts at reranking used cross-encoder (too coarse for legal text) and LLM reranking (too generic). Try ColBERT-style late interaction: embed query tokens and document tokens separately, then compute MaxSim score for fine-grained token-level matching that can disambiguate similar passages within the same section.",
+      "acceptanceCriteria": [
+        "Implement ColBERT-style late interaction reranking in agent retriever",
+        "Apply reranking after RRF fusion, before source dedup",
+        "Agent quality checks pass (mypy, ruff)",
+        "Re-run Arize experiment and show Recall@5 improvement over 66% baseline"
+      ]
     }
   ]
 }
