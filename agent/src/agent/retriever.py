@@ -2,7 +2,7 @@
 
 Ports the proven hybrid search strategy from evaluate.py into the async
 LangGraph agent: BM25 + kNN with RRF fusion, HyDE passage generation,
-multi-query variant generation, and source deduplication.
+multi-query variant generation, HyDE BM25, and source deduplication.
 """
 
 from __future__ import annotations
@@ -212,12 +212,12 @@ def _dedup_by_source(
 
 
 async def default_retrieve(state: Any) -> dict[str, Any]:
-    """Retrieve documents using hybrid BM25+kNN search with HyDE and multi-query.
+    """Retrieve documents using hybrid BM25+kNN with HyDE and multi-query.
 
-    Mirrors the proven search strategy from evaluate.py:
-    1. Generate query embedding + HyDE passage embedding + multi-query variant
-       embeddings (all in parallel where possible).
-    2. Run BM25 + kNN + HyDE kNN + variant kNN searches.
+    Pipeline:
+    1. Generate query embedding + HyDE passage + multi-query variants
+       (all in parallel).
+    2. Run BM25 + kNN + HyDE kNN + HyDE BM25 + variant kNN searches.
     3. Fuse results with weighted RRF.
     4. Deduplicate by source.
 
@@ -292,8 +292,6 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             "size": 100,
             "query": {"knn": {"embedding": {"vector": hyde_embedding, "k": 100}}},
         }
-        # BM25 search using HyDE passage text as query — complements kNN
-        # by finding term-level matches with bench-book-style text.
         hyde_bm25_body: dict[str, Any] = {
             "size": 50,
             "query": {

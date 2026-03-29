@@ -7,7 +7,13 @@ Started: Sun Mar 29 12:10:56 KST 2026
 - Arize dataset ID: RGF0YXNldDozMzcyODU6WXM3cA== (legal-rag-qa-dataset, 100 examples)
 - ArizeClient setup: `request_verify=False`, set SSL_CERT_FILE and REQUESTS_CA_BUNDLE via certifi before importing
 - Analyze failures: `ax experiments export <ID> --stdout` (set SSL_CERT_FILE for ax CLI too)
-- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03), 56% confirmed after enrichment experiments (story-auto-20260329-04), 58% after HyDE multi-signal search (story-auto-20260329-05), 59% after cross-encoder reranking (story-auto-20260329-06), 63% after multi-query retrieval (story-auto-20260329-07)
+- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03), 56% confirmed after enrichment experiments (story-auto-20260329-04), 58% after HyDE multi-signal search (story-auto-20260329-05), 59% after cross-encoder reranking (story-auto-20260329-06), 63% after multi-query retrieval (story-auto-20260329-07), 65% after 3072-dim re-index + HyDE BM25 (story-auto-20260329-11)
+- Current active index: self_ralph_v8 (3072-dim embeddings, 400-char chunks, 100 overlap). Retriever uses 3072 dims.
+- HyDE BM25 signal: using LLM-generated bench-book-style passage as BM25 query is a strong complementary signal (+4pp R@5). Combines LLM understanding with term matching.
+- 3072-dim vs 1024-dim: +2pp R@5 improvement, worth the extra index size
+- Passage expansion with cosine re-scoring HURTS recall — never override RRF ranking with cosine similarity
+- More than ~6 RRF signals causes signal dilution; keep signals focused and few
+- Chunk overlap (100 vs 200) makes no difference for this corpus
 - Cross-encoder reranking (ms-marco-MiniLM-L-6-v2): provides negligible improvement (+1pt) for legal text. Full reranking HURTS badly (34%), blended with weight=0.05 gives marginal improvement. Not worth the latency for this corpus.
 - Dedup-before-rerank: always dedup by source first, then rerank. Reranking raw fused results removes relevant sources that survive dedup.
 - Index enrichments (title prefix, footnote append) HURT recall — don't add text to chunks for this corpus. Ranking/search tuning is the path forward.
@@ -878,4 +884,23 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Passage expansion with cosine re-scoring HURTS — never override RRF ranking with cosine
   - More than ~6 RRF signals causes signal dilution; keep signals focused and few
   - Chunk overlap doesn't help this corpus (100 vs 200 made no difference)
+---
+
+## 2026-03-30 01:30 KST - story-auto-20260330-01
+- Tried query decomposition (sub-query BM25): R@5=63% (WORSE than 65%)
+- Tried LLM reranking (GPT-4o-mini scoring top-15): R@5=62% (WORSE, 2x slower)
+- Tried variant BM25 alongside variant kNN: R@5=63% (WORSE)
+- Reverted to proven 65% baseline (3072 dims + HyDE BM25 + 7 signals)
+- **Conclusion: agent-side retrieval improvements have hit diminishing returns**
+- All incremental signal additions hurt due to RRF signal dilution
+- LLM reranking makes wrong judgments for specialized legal content
+- Next direction: index-side improvements (chunking strategy, metadata)
+- Arize experiments: ralph-story-30-01-decompose, ralph-story-30-01-llm-rerank, ralph-story-30-01-variant-bm25
+- New story added: story-auto-20260330-02 (heading-based chunking + section hierarchy metadata)
+- **Learnings for future iterations:**
+  - Query decomposition into sub-queries HURTS — fragments lose context
+  - LLM (GPT-4o-mini) reranking HURTS legal retrieval — model doesn't understand domain
+  - Variant BM25 signals at weight 0.3 dilute RRF same as other added signals
+  - 7 signals is the sweet spot for this RRF configuration
+  - Agent-side improvements are exhausted; need index-side changes for further gains
 ---
