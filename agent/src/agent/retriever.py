@@ -281,15 +281,20 @@ async def _llm_rerank(
                         "Given a legal question and numbered passages from a bench book, "
                         "score each passage's relevance from 0 to 10.\n\n"
                         "Scoring criteria:\n"
-                        "- 10: Passage directly addresses the specific legal question\n"
-                        "- 7-9: Passage covers the legal topic and contains useful guidance\n"
-                        "- 4-6: Passage is related but doesn't directly answer the question\n"
-                        "- 1-3: Passage is from a related area of law but not relevant\n"
+                        "- 9-10: Passage DIRECTLY answers the specific question — contains "
+                        "the exact legal test, procedure, threshold, or principle asked about\n"
+                        "- 7-8: Passage discusses the same legal concept but covers a "
+                        "different aspect (e.g., a different step in the same procedure)\n"
+                        "- 4-6: Passage is from the same area of law but addresses a "
+                        "different issue entirely\n"
+                        "- 1-3: Passage mentions related legal terms but is about a "
+                        "different legal topic\n"
                         "- 0: Passage is completely unrelated\n\n"
-                        "Focus on whether the passage provides the specific legal guidance, "
-                        "procedure, or principle the question asks about. A passage from "
-                        "the correct section of the bench book that addresses a different "
-                        "sub-topic should score lower than one that directly answers.\n\n"
+                        "CRITICAL: Many passages will be from the SAME section of the "
+                        "bench book. You must distinguish between passages that contain "
+                        "the specific answer vs passages that are merely nearby. Give "
+                        "the highest scores ONLY to passages containing the specific "
+                        "legal content the question asks about.\n\n"
                         "Respond ONLY with scores in the format: 0:7,1:3,2:9,... "
                         "(passage_index:score pairs, comma-separated, no spaces)"
                     ),
@@ -319,14 +324,14 @@ async def _llm_rerank(
             continue
 
     # Blend LLM score with original RRF rank position.
-    # RRF rank is primary signal; LLM score is secondary tiebreaker.
+    # RRF rank is primary signal; LLM score is secondary.
     # Normalize: rank_score = 1/(rank+1), llm_score = score/10.
-    # Blend: 0.8 * rank_score + 0.2 * llm_score.
+    # Blend: 0.75 * rank_score + 0.25 * llm_score.
     scored_hits: list[tuple[float, int, dict[str, Any]]] = []
     for i, hit in enumerate(hits):
         rank_score = 1.0 / (i + 1)
         llm_score = scores.get(i, 5.0) / 10.0
-        blended = 0.8 * rank_score + 0.2 * llm_score
+        blended = 0.75 * rank_score + 0.25 * llm_score
         scored_hits.append((blended, i, hit))
     scored_hits.sort(key=lambda x: (-x[0], x[1]))
 
@@ -541,10 +546,8 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
         fused = _multi_rrf_fuse(result_lists)
 
         # Step 4: Deduplicate by source (smart selection via HyDE score).
-        # Use limit=30 to give the LLM reranker a larger candidate pool,
-        # improving recall for near-miss cases (right section, wrong passage).
         deduped = _dedup_by_source(
-            fused, limit=30, knn_scores=hyde_knn_scores,
+            fused, limit=20, knn_scores=hyde_knn_scores,
         )
 
         # Step 5: LLM rerank with legal-specific prompt.
