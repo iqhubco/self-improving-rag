@@ -70,6 +70,37 @@ def _generate_hyde_passage(question: str) -> str:
     return resp.choices[0].message.content or ""
 
 
+def _generate_query_variants(question: str, n: int = 3) -> list[str]:
+    """Generate alternative phrasings of a question using GPT-4o-mini.
+
+    Produces query variants that rephrase the question using different legal
+    terminology, key concept extraction, and alternative phrasing to capture
+    different retrieval signals.
+    """
+    client = _get_openai_client()
+    resp = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are a legal search query reformulator. Given a question about "
+                    "Victorian law, generate exactly {n} alternative search queries that "
+                    "would help find the relevant passage in a judicial bench book. "
+                    "Each variant should use different legal terminology or phrasing. "
+                    "Return ONLY the queries, one per line, no numbering or bullets."
+                ).format(n=n),
+            },
+            {"role": "user", "content": question},
+        ],
+        temperature=0.7,
+        max_tokens=200,
+    )
+    text = resp.choices[0].message.content or ""
+    variants = [line.strip() for line in text.strip().split("\n") if line.strip()]
+    return variants[:n]
+
+
 def _multi_rrf_fuse(
     result_lists: list[tuple[list[dict[str, Any]], float]],
     k: int = 60,
@@ -131,6 +162,7 @@ def _hybrid_search(
     top_k: int = 10,
     hyde_embedding: list[float] | None = None,
     rerank: bool = False,
+    variant_embeddings: list[list[float]] | None = None,
 ) -> list[dict[str, Any]]:
     """Run hybrid BM25 + kNN search, fuse with RRF, deduplicate by source."""
     knn_body: dict[str, Any] = {
@@ -167,6 +199,16 @@ def _hybrid_search(
         }
         hyde_resp = client.search(index=alias, body=hyde_knn_body)
         result_lists.append((hyde_resp["hits"]["hits"], 2.0))
+
+    # Add multi-query variant kNN searches
+    if variant_embeddings:
+        for v_emb in variant_embeddings:
+            v_body: dict[str, Any] = {
+                "size": 100,
+                "query": {"knn": {"embedding": {"vector": v_emb, "k": 100}}},
+            }
+            v_resp = client.search(index=alias, body=v_body)
+            result_lists.append((v_resp["hits"]["hits"], 0.5))
 
     fused = _multi_rrf_fuse(result_lists)
 
@@ -222,6 +264,7 @@ def evaluate(
     output_path: str,
     use_hyde: bool = False,
     use_rerank: bool = False,
+    use_multi_query: bool = False,
 ) -> dict[str, Any]:
     """Run retrieval evaluation and return metrics dict."""
     from opensearchpy import OpenSearch
@@ -252,9 +295,14 @@ def evaluate(
             if use_hyde:
                 hyde_passage = _generate_hyde_passage(question)
                 hyde_emb = _generate_embedding(hyde_passage)
+            variant_embs = None
+            if use_multi_query:
+                variants = _generate_query_variants(question)
+                variant_embs = [_generate_embedding(v) for v in variants]
             results = _hybrid_search(
                 client, alias, question, embedding,
                 hyde_embedding=hyde_emb, rerank=use_rerank,
+                variant_embeddings=variant_embs,
             )
 
             sources = [
@@ -451,6 +499,10 @@ def main() -> None:
         "--rerank", action="store_true",
         help="Rerank candidates with cross-encoder model",
     )
+    parser.add_argument(
+        "--multi-query", action="store_true",
+        help="Generate query variants via LLM for multi-signal retrieval",
+    )
     args = parser.parse_args()
 
     _load_env()
@@ -466,9 +518,12 @@ def main() -> None:
         print("Using HyDE (hypothetical document embedding)")
     if args.rerank:
         print("Using cross-encoder reranking")
+    if args.multi_query:
+        print("Using multi-query retrieval (LLM-generated variants)")
     metrics = evaluate(
         args.alias, args.dataset, args.output,
         use_hyde=args.hyde, use_rerank=args.rerank,
+        use_multi_query=args.multi_query,
     )
 
     print("\n=== Evaluation Results ===")

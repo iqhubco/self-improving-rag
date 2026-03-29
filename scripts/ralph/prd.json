@@ -758,7 +758,7 @@
     {
       "id": "story-auto-20260329-07",
       "title": "Add multi-query retrieval with LLM-generated query variants",
-      "passes": false,
+      "passes": true,
       "priority": 1,
       "description": "Auto-generated from eval results. Recall@5 is 59% after cross-encoder reranking. 42 failures remain, many are near-misses where the query doesn't match the exact phrasing in the bench book. Generating 2-3 query variants (e.g., legal terminology rephrasing, key concept extraction) and merging their results via RRF should capture different retrieval signals and improve coverage.",
       "acceptanceCriteria": [
@@ -768,6 +768,21 @@
         "Re-run evaluation with --hyde --multi-query and show Recall@5 improvement over 59% baseline",
         "Print before/after metrics in progress.txt"
       ]
+    },
+    {
+      "id": "story-auto-20260329-08",
+      "title": "Port evaluate.py retrieval improvements to LangGraph agent",
+      "passes": false,
+      "priority": 0,
+      "description": "All retrieval improvements (hybrid BM25+kNN, HyDE, multi-query, reranking) live only in evaluate.py. The actual LangGraph agent in agent/src/agent/retriever.py still uses basic kNN-only search. The agent code must be updated so the production chat UI benefits from the same improvements. Port the best-performing search strategy from evaluate.py into the agent's default_retrieve function.",
+      "acceptanceCriteria": [
+        "agent/src/agent/retriever.py uses hybrid BM25+kNN search with multi-RRF fusion (matching evaluate.py)",
+        "HyDE passage generation integrated into retriever (uses GPT-4o-mini)",
+        "Multi-query variant generation integrated if it improved recall in evaluate.py",
+        "Agent quality checks pass (mypy strict on retriever.py, ruff lint)",
+        "LangGraph agent returns improved results when queried via langgraph dev at port 2024"
+      ],
+      "notes": "Copy the proven search logic from evaluate.py (_hybrid_search, _generate_hyde_passage, _multi_rrf_fuse, etc.) into the agent's async retriever. Adapt sync functions to async (use aiohttp for OpenAI calls). Do NOT change evaluate.py — only update agent code."
     }
   ]
 }

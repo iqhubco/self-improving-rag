@@ -4,12 +4,13 @@ Started: Sun Mar 29 12:10:56 KST 2026
 
 ## Codebase Patterns
 - evaluate.py: run via `cd agent && uv run python ../evaluate.py --alias ralphton --dataset ../qa_dataset.json --output ../eval_results.json`
-- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03), 56% confirmed after enrichment experiments (story-auto-20260329-04), 58% after HyDE multi-signal search (story-auto-20260329-05), 59% after cross-encoder reranking (story-auto-20260329-06)
+- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03), 56% confirmed after enrichment experiments (story-auto-20260329-04), 58% after HyDE multi-signal search (story-auto-20260329-05), 59% after cross-encoder reranking (story-auto-20260329-06), 63% after multi-query retrieval (story-auto-20260329-07)
 - Cross-encoder reranking (ms-marco-MiniLM-L-6-v2): provides negligible improvement (+1pt) for legal text. Full reranking HURTS badly (34%), blended with weight=0.05 gives marginal improvement. Not worth the latency for this corpus.
 - Dedup-before-rerank: always dedup by source first, then rerank. Reranking raw fused results removes relevant sources that survive dedup.
 - Index enrichments (title prefix, footnote append) HURT recall — don't add text to chunks for this corpus. Ranking/search tuning is the path forward.
 - Failure analysis: 28/50 failures are near-misses (right section, wrong passage) — this is a ranking problem, not indexing
 - HyDE (hypothetical document embedding): generates passage-like text, embeds it, uses as additional kNN signal — complementary to direct query embedding
+- Multi-query variant weight: 0.5 per variant in RRF is optimal. Higher weights (1.5) hurt recall by overwhelming primary signals. Variants are complementary, not primary.
 - RRF tuning doesn't help: k=30 (from 60) slightly hurts, BM25 weight boosting strongly hurts, dedup relaxation hurts. The original RRF settings are well-tuned.
 - Larger chunks (800-char) hurt recall — dilute the signal. 400-char chunks remain optimal.
 - Re-indexing script: `scripts/reindex.py` — run from `index/` dir via `uv run python ../scripts/reindex.py`
@@ -804,4 +805,20 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Always dedup by source BEFORE reranking — reranking raw fused results causes source loss
   - The improvement path is not better ranking of existing candidates, but better candidate generation (query variants, more signals)
   - 42 failures remain, many near-misses where query phrasing doesn't match bench book terminology
+---
+
+## 2026-03-29 - story-auto-20260329-07
+- Added multi-query retrieval: `_generate_query_variants()` uses GPT-4o-mini to generate 3 alternative phrasings of each question with different legal terminology
+- Each variant is embedded and run as a separate kNN search, results fused via weighted RRF (weight=0.5 per variant)
+- Weight tuning: 1.5 per variant → 57% (worse), 0.5 per variant → 63% (best)
+- Added `--multi-query` CLI flag to evaluate.py
+- Files changed: evaluate.py (added _generate_query_variants, variant_embeddings param to _hybrid_search, --multi-query flag)
+- Eval results: Recall@5=63%, Recall@3=51%, Recall@1=26%, MRR=0.404 (index version: self_ralph_v1, with --hyde --multi-query)
+- Previous baseline: Recall@5=59% (with --hyde --rerank)
+- New stories added: none (story-auto-20260329-08 already exists for porting improvements to agent)
+- **Learnings for future iterations:**
+  - Multi-query variants are complementary signals — low weight (0.5) works best, high weight (1.5) overwhelms the primary kNN+HyDE signals
+  - LLM-based query reformulation with domain-specific prompting (Victorian law) helps capture terminology mismatches
+  - temperature=0.7 for variants gives useful diversity; lower temps produce near-duplicates
+  - 37 failures remain — next opportunities: better BM25 field boosting, passage-level reranking, or index structure changes
 ---
