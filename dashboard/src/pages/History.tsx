@@ -38,7 +38,7 @@ export default function History() {
         </div>
 
         {error && (
-          <div className="mb-4 rounded-md bg-yellow-50 border border-yellow-200 px-4 py-2 text-sm text-yellow-800">
+          <div className="mb-4 rounded-md bg-red-50 border border-red-200 px-4 py-2 text-sm text-red-800">
             {error}
           </div>
         )}

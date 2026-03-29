@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import type { Experiment } from '../mockData';
-import { mockExperiment, mockExperiments } from '../mockData';
 
 const API_BASE = import.meta.env.VITE_API_URL as string | undefined;
 
@@ -38,11 +37,10 @@ export const useExperimentStore = create<ExperimentState>((set) => ({
       const data = await apiFetch<Experiment>(`/experiments/${id}`);
       set({ currentExperiment: data, loading: false });
     } catch {
-      // Fall back to mock data if API is unreachable
       set({
-        currentExperiment: mockExperiment,
+        currentExperiment: null,
         loading: false,
-        error: 'Using mock data — API unreachable',
+        error: 'Failed to load experiment — is the orchestrator running?',
       });
     }
   },
@@ -53,11 +51,10 @@ export const useExperimentStore = create<ExperimentState>((set) => ({
       const data = await apiFetch<Experiment[]>('/experiments');
       set({ experiments: data, loading: false });
     } catch {
-      // Fall back to mock data if API is unreachable
       set({
-        experiments: mockExperiments,
+        experiments: [],
         loading: false,
-        error: 'Using mock data — API unreachable',
+        error: 'Failed to load experiments — is the orchestrator running?',
       });
     }
   },

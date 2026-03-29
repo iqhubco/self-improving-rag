@@ -24,6 +24,7 @@ export default function ExperimentDashboard() {
   useExperimentPolling(id);
   const experiment = useExperimentStore((s) => s.currentExperiment);
   const loading = useExperimentStore((s) => s.loading);
+  const error = useExperimentStore((s) => s.error);
   const stopExperiment = useExperimentStore((s) => s.stopExperiment);
 
   const tabs: Tab[] = ['Metrics', 'Iterations', 'Config'];
@@ -39,7 +40,15 @@ export default function ExperimentDashboard() {
   if (!experiment) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50">
-        <p className="text-gray-500">Experiment not found.</p>
+        <div className="text-center">
+          {error ? (
+            <div className="rounded-md bg-red-50 border border-red-200 px-6 py-4">
+              <p className="text-sm text-red-800">{error}</p>
+            </div>
+          ) : (
+            <p className="text-gray-500">Experiment not found.</p>
+          )}
+        </div>
       </div>
     );
   }

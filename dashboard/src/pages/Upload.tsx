@@ -1,4 +1,6 @@
 import { useState, useCallback, type DragEvent, type ChangeEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useExperimentStore } from '../store/experimentStore';
 
 interface FormState {
   experimentName: string;
@@ -41,6 +43,11 @@ const DOMAIN_OPTIONS = [
 ];
 
 export default function Upload() {
+  const navigate = useNavigate();
+  const startExperiment = useExperimentStore((s) => s.startExperiment);
+  const storeLoading = useExperimentStore((s) => s.loading);
+  const storeError = useExperimentStore((s) => s.error);
+
   const [form, setForm] = useState<FormState>({
     experimentName: '',
     domainHint: '',
@@ -120,15 +127,21 @@ export default function Upload() {
     setForm((prev) => ({ ...prev, qaFile: null, qaRowCount: null }));
   };
 
-  const handleSubmit = () => {
-    console.log('Submitting experiment:', {
-      experimentName: form.experimentName,
-      domainHint: form.domainHint,
-      corpusFiles: form.corpusFiles.map((f) => f.name),
-      qaFile: form.qaFile?.name,
-      qaRowCount: form.qaRowCount,
-      maxIterations: form.maxIterations,
-    });
+  const handleSubmit = async () => {
+    if (!form.qaFile) return;
+    const formData = new FormData();
+    formData.append('name', form.experimentName);
+    formData.append('domain_hint', form.domainHint || 'general');
+    formData.append('max_iterations', String(form.maxIterations));
+    for (const file of form.corpusFiles) {
+      formData.append('corpus_files', file);
+    }
+    formData.append('qa_pairs_file', form.qaFile);
+
+    const experimentId = await startExperiment(formData);
+    if (experimentId) {
+      navigate(`/experiment/${experimentId}`);
+    }
   };
 
   return (
@@ -316,13 +329,20 @@ export default function Upload() {
           />
         </div>
 
+        {/* Error */}
+        {storeError && (
+          <div className="rounded-md bg-red-50 border border-red-200 px-4 py-2 text-sm text-red-800">
+            {storeError}
+          </div>
+        )}
+
         {/* Submit */}
         <button
-          onClick={handleSubmit}
-          disabled={!isValid}
+          onClick={() => void handleSubmit()}
+          disabled={!isValid || storeLoading}
           className="rounded-md bg-blue-600 px-6 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-300"
         >
-          Start Experiment
+          {storeLoading ? 'Starting...' : 'Start Experiment'}
         </button>
       </div>
     </div>
