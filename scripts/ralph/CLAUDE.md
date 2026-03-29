@@ -22,8 +22,10 @@ After marking a story as `passes: true`, you MUST run the RAG evaluation and ref
 
 ### Step 1: Run Evaluation
 ```bash
-# Run the QA evaluation against the current index via alias
-python evaluate.py --alias ralphton --dataset qa_dataset.json --output eval_results.json
+# Run the QA evaluation against the current index via alias, with Arize experiment logging
+python evaluate.py --alias ralphton --dataset qa_dataset.json --output eval_results.json \
+  --experiment-name "ralph-<story-id>" \
+  --arize-dataset-id "RGF0YXNldDozMzcyODU6WXM3cA=="
 ```
 
 Metrics to capture:

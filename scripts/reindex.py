@@ -111,9 +111,17 @@ def _load_corpus(corpus_path: str) -> list[dict[str, str]]:
 
 
 def _chunk_corpus(
-    docs: list[dict[str, str]], chunk_size: int, chunk_overlap: int
+    docs: list[dict[str, str]],
+    chunk_size: int,
+    chunk_overlap: int,
+    title_prefix: bool = False,
 ) -> list[dict[str, Any]]:
-    """Split corpus documents into chunks, preserving metadata."""
+    """Split corpus documents into chunks, preserving metadata.
+
+    When title_prefix is True, the section title is prepended to each
+    individual chunk so that every chunk carries its section context
+    (important for embedding quality).
+    """
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
         chunk_overlap=chunk_overlap,
@@ -127,13 +135,18 @@ def _chunk_corpus(
         source_id = doc.get("id", "")
         footnotes = doc.get("footnotes", "")
 
-        # Prepend title for context
-        full_text = f"{title}\n\n{text}" if title else text
-        split_texts = splitter.split_text(full_text)
+        # Chunk the raw text (without title) so chunks are clean
+        split_texts = splitter.split_text(text)
 
         for i, chunk_text in enumerate(split_texts):
+            # Prepend title to each chunk for embedding context
+            if title_prefix and title:
+                enriched_text = f"{title}\n\n{chunk_text}"
+            else:
+                enriched_text = chunk_text
+
             chunks.append({
-                "chunk": chunk_text,
+                "chunk": enriched_text,
                 "metadata": {
                     "source": source_id,
                     "title": title,
@@ -226,6 +239,11 @@ def main() -> None:
     )
     parser.add_argument("--alias", default="ralphton", help="OpenSearch alias name")
     parser.add_argument(
+        "--title-prefix",
+        action="store_true",
+        help="Prepend section title to each chunk before embedding",
+    )
+    parser.add_argument(
         "--skip-swap", action="store_true", help="Skip alias swap (for testing)"
     )
     args = parser.parse_args()
@@ -244,6 +262,7 @@ def main() -> None:
         print(f"\n=== Re-indexing corpus ===")
         print(f"New index: {new_index}")
         print(f"Chunk size: {args.chunk_size}, overlap: {args.chunk_overlap}")
+        print(f"Title prefix: {args.title_prefix}")
 
         # 2. Load and chunk corpus
         print(f"\nLoading corpus from {args.corpus}...")
@@ -251,7 +270,7 @@ def main() -> None:
         print(f"Loaded {len(docs)} documents")
 
         print("Chunking...")
-        chunks = _chunk_corpus(docs, args.chunk_size, args.chunk_overlap)
+        chunks = _chunk_corpus(docs, args.chunk_size, args.chunk_overlap, args.title_prefix)
         print(f"Created {len(chunks)} chunks")
 
         # 3. Create new index
@@ -287,6 +306,7 @@ def main() -> None:
             "chunk_overlap": args.chunk_overlap,
             "total_docs": len(docs),
             "total_chunks": len(chunks),
+            "title_prefix": args.title_prefix,
         }, indent=2))
 
     finally:
