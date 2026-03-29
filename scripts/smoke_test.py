@@ -141,8 +141,18 @@ def poll_experiment(
     )
 
 
+METRIC_NAMES = [
+    ("hallucinationRate", "Hallucination"),
+    ("faithfulness", "Faithfulness"),
+    ("recallAt1", "Recall@1"),
+    ("recallAt5", "Recall@5"),
+    ("answerRelevance", "AnswerRel"),
+    ("contextRelevance", "ContextRel"),
+]
+
+
 def print_metrics(experiment: dict[str, object]) -> None:
-    """Print final status and metrics from the experiment response."""
+    """Print final status and per-iteration metrics table."""
     iterations = experiment.get("iterations", [])
     if not iterations:
         print("\n  No iterations completed.")
@@ -151,16 +161,69 @@ def print_metrics(experiment: dict[str, object]) -> None:
     print(f"\n  Final Status: {experiment.get('status')}")
     print(f"  Iterations:   {len(iterations)}")
 
-    # Print last iteration metrics
-    last = iterations[-1]
-    metrics = last.get("metrics", {})
-    print("\n  Metrics (final iteration):")
-    print(f"    Hallucination Rate:  {metrics.get('hallucinationRate', 0):.4f}")
-    print(f"    Faithfulness:        {metrics.get('faithfulness', 0):.4f}")
-    print(f"    Recall@1:            {metrics.get('recallAt1', 0):.4f}")
-    print(f"    Recall@5:            {metrics.get('recallAt5', 0):.4f}")
-    print(f"    Answer Relevance:    {metrics.get('answerRelevance', 0):.4f}")
-    print(f"    Context Relevance:   {metrics.get('contextRelevance', 0):.4f}")
+    # Per-iteration metrics table
+    header = f"  {'Iter':>4}  " + "  ".join(f"{name:>13}" for _, name in METRIC_NAMES)
+    print(f"\n{header}")
+    print(f"  {'----':>4}  " + "  ".join("-" * 13 for _ in METRIC_NAMES))
+
+    for it in iterations:
+        metrics = it.get("metrics", {})
+        num = it.get("number", "?")
+        values = "  ".join(
+            f"{metrics.get(key, 0):>13.4f}" for key, _ in METRIC_NAMES
+        )
+        print(f"  {num:>4}  {values}")
+
+
+def print_config_changes(experiment: dict[str, object]) -> None:
+    """Print config changes made at each iteration."""
+    iterations = experiment.get("iterations", [])
+    print("\n  Config changes per iteration:")
+
+    for it in iterations:
+        num = it.get("number", "?")
+        diff = it.get("configDiff", [])
+        if not diff:
+            print(f"    Iteration {num}: (baseline / no changes)")
+        else:
+            print(f"    Iteration {num}:")
+            for change in diff:
+                param = change.get("parameter", "?")
+                old = change.get("oldValue", "?")
+                new = change.get("newValue", "?")
+                print(f"      {param}: {old} -> {new}")
+
+
+def verify_results(experiment: dict[str, object]) -> list[str]:
+    """Run verifications and return list of failure messages (empty = all pass)."""
+    failures: list[str] = []
+    iterations = experiment.get("iterations", [])
+
+    # Verify metrics are non-zero for all 6 metrics in every iteration
+    for it in iterations:
+        num = it.get("number", "?")
+        metrics = it.get("metrics", {})
+        for key, name in METRIC_NAMES:
+            val = metrics.get(key, 0)
+            if val == 0:
+                failures.append(
+                    f"Iteration {num}: {name} is zero"
+                )
+
+    # Verify at least one config parameter changed between iteration 1 and 2
+    if len(iterations) >= 2:
+        second_iter = iterations[1]
+        diff = second_iter.get("configDiff", [])
+        if not diff:
+            failures.append(
+                "No config changes between iteration 1 and iteration 2"
+            )
+    else:
+        failures.append(
+            f"Expected at least 2 iterations, got {len(iterations)}"
+        )
+
+    return failures
 
 
 def main() -> int:
@@ -215,18 +278,28 @@ def main() -> int:
         status = experiment.get("status", "")
 
         print_metrics(experiment)
+        print_config_changes(experiment)
 
         # Save results to JSON
         results_path = REPO_ROOT / "scripts" / "smoke_test_results.json"
         results_path.write_text(json.dumps(experiment, indent=2))
         print(f"\n  Results saved to: {results_path}")
 
-        if status == "Complete":
-            print("\n  PASSED")
-            return 0
-        else:
+        if status != "Complete":
             print(f"\n  FAILED (status: {status})")
             return 1
+
+        # Run verifications
+        failures = verify_results(experiment)
+        if failures:
+            print("\n  VERIFICATION FAILURES:")
+            for f in failures:
+                print(f"    - {f}")
+            print(f"\n  FAILED ({len(failures)} verification(s) failed)")
+            return 1
+
+        print("\n  PASSED (all verifications passed)")
+        return 0
 
     except TimeoutError as e:
         print(f"\nERROR: {e}")
