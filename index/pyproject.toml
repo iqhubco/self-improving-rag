@@ -3,7 +3,9 @@ name = "index-pipeline"
 version = "0.1.0"
 description = "Parameterized index pipeline for self-improving RAG"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = [
+    "llama-cloud>=0.6.0",
+]
 
 [project.optional-dependencies]
 dev = ["mypy>=1.11.0", "ruff>=0.6.0"]
