@@ -653,7 +653,7 @@
         "Results are saved to scripts/smoke_test_results.json for inspection"
       ],
       "priority": 38,
-      "passes": false,
+      "passes": true,
       "notes": "This validates that the diagnose->prescribe->apply loop actually changes configs and produces different metrics. It does NOT validate that metrics improve (that's the system's job), just that the loop is functional."
     }
   ]

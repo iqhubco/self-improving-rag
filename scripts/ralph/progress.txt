@@ -648,3 +648,17 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Multipart form-data with urllib requires manual boundary construction — no requests/httpx available in stdlib
   - `find_free_port()` with socket bind-to-0 avoids port collisions in concurrent test runs
 ---
+
+## 2026-03-29 - US-038
+- Extended smoke_test.py with per-iteration metrics table, config change reporting, and verifications
+- Added `METRIC_NAMES` constant for consistent metric key/display mapping
+- `print_metrics()` now shows a formatted table with all 6 metrics for every iteration
+- `print_config_changes()` prints config diff for each iteration (or "baseline / no changes")
+- `verify_results()` checks: all 6 metrics non-zero in every iteration, at least one config change between iter 1 and 2
+- Script exits 0 only if status is Complete AND all verifications pass
+- Files changed: `scripts/smoke_test.py`
+- **Learnings for future iterations:**
+  - Experiment response uses camelCase aliases (hallucinationRate, recallAt1, etc.) — match the Pydantic schema aliases
+  - `configDiff` is a list of `{parameter, oldValue, newValue}` objects per iteration — iteration 1 (baseline) has empty list
+  - Verification logic is separate from display — `verify_results()` returns failure list for clean exit code handling
+---
