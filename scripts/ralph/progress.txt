@@ -4,7 +4,10 @@ Started: Sun Mar 29 12:10:56 KST 2026
 
 ## Codebase Patterns
 - evaluate.py: run via `cd agent && uv run python ../evaluate.py --alias ralphton --dataset ../qa_dataset.json --output ../eval_results.json`
-- Recall@5 baseline: 39% (as of story-eval-00)
+- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks)
+- Re-indexing script: `scripts/reindex.py` — run from `index/` dir via `uv run python ../scripts/reindex.py`
+- Blue/green index naming: `self_ralph_v{N}`, alias `ralphton` swapped atomically
+- Old index `workshop-index-2` preserved as rollback target
 - Dashboard uses Vite + React + TypeScript with Tailwind CSS v4 (@tailwindcss/vite plugin, `@import "tailwindcss"` in index.css)
 - Routing via react-router-dom with BrowserRouter, pages in `dashboard/src/pages/`, reusable components in `dashboard/src/components/`
 - State management: Zustand store in `dashboard/src/store/experimentStore.ts`, custom hooks in `dashboard/src/hooks/`
@@ -694,4 +697,22 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - kNN weighting > BM25 weighting improves recall for semantic queries in legal domain
   - Recall@1 can decrease slightly when overall pool is larger (more candidates to compete for top spot)
   - Still at 43% Recall@5 — need re-indexing (story-auto-20260329-02) to make major progress toward 80%
+---
+
+## 2026-03-29 - story-auto-20260329-02
+- Re-indexed corpus with 400-char chunks (100-char overlap) using RecursiveCharacterTextSplitter
+- Created scripts/reindex.py: reads corpus CSV, chunks, embeds (text-embedding-3-large 1024d), bulk loads to OpenSearch, swaps alias
+- Blue/green deployment: created self_ralph_v1 (23,744 chunks) alongside old workshop-index-2 (10,529 docs)
+- Alias ralphton atomically swapped to self_ralph_v1
+- Files created: scripts/reindex.py
+- Eval results: Recall@1=25%, Recall@3=40%, Recall@5=52%, MRR=0.351 (index version: self_ralph_v1)
+- Previous baseline: Recall@1=21%, Recall@3=35%, Recall@5=43%, MRR=0.306
+- Improvement: Recall@5 +9%, Recall@3 +5%, Recall@1 +4%, MRR +0.045
+- New stories added: story-auto-20260329-03 (tune hybrid search: remove source dedup, increase pool)
+- **Learnings for future iterations:**
+  - Smaller chunks (400 vs ~1000 chars) significantly improve recall — each chunk covers one concept
+  - Title prepended to each chunk helps both semantic and keyword matching
+  - 4,876 docs -> 23,744 chunks (4.87x expansion) at 400-char size
+  - Source dedup in evaluate.py still removes valid sibling section hits (e.g., 2.5-c1-s1 blocked by 2.5.1-c1-s1)
+  - Near-miss failures (same chapter, wrong subsection) suggest retrieval pool and dedup are the bottleneck, not embedding quality
 ---

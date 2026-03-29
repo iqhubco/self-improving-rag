@@ -695,8 +695,21 @@
         "Old index preserved (not deleted) for rollback"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "notes": "Use blue/green deployment pattern from CLAUDE.md. Read existing index name from ralphton alias to determine next version. The corpus CSV has columns: id, title, text, footnotes."
+    },
+    {
+      "id": "story-auto-20260329-03",
+      "title": "Tune hybrid search: disable source deduplication and increase kNN pool",
+      "passes": false,
+      "priority": 1,
+      "description": "Auto-generated from eval results. Recall@5 was 52%. Issue: source-level deduplication in evaluate.py removes valid hits (e.g., Q9 expected 2.5-c1-s1 but got sibling 2.5.1-c1-s1 which blocked it). Also, near-miss retrievals (same chapter, wrong subsection) suggest increasing the kNN search pool and tuning RRF weights could help. Modify evaluate.py _hybrid_search to remove source deduplication and increase kNN/BM25 pool sizes.",
+      "acceptanceCriteria": [
+        "Remove source-level deduplication from evaluate.py _hybrid_search — return top-k results without filtering by source",
+        "Increase kNN pool to 100 and BM25 pool to 50 for broader candidate set",
+        "Re-run evaluation and show Recall@5 improvement over 52% baseline",
+        "Print before/after metrics in progress.txt"
+      ]
     }
   ]
 }
