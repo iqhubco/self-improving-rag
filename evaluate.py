@@ -40,7 +40,7 @@ def _rrf_fuse(
     knn_hits: list[dict[str, Any]],
     bm25_hits: list[dict[str, Any]],
     k: int = 60,
-    knn_weight: float = 1.5,
+    knn_weight: float = 2.0,
     bm25_weight: float = 1.0,
 ) -> list[dict[str, Any]]:
     """Fuse two result lists using weighted Reciprocal Rank Fusion."""
@@ -67,17 +67,17 @@ def _hybrid_search(
 ) -> list[dict[str, Any]]:
     """Run hybrid BM25 + kNN search, fuse with RRF, deduplicate by source."""
     knn_body: dict[str, Any] = {
-        "size": 50,
-        "query": {"knn": {"embedding": {"vector": embedding, "k": 50}}},
+        "size": 100,
+        "query": {"knn": {"embedding": {"vector": embedding, "k": 100}}},
     }
     bm25_body: dict[str, Any] = {
-        "size": 30,
+        "size": 50,
         "query": {
             "multi_match": {
                 "query": query,
                 "fields": [
-                    "chunk^1.0",
-                    "metadata.title^2.0",
+                    "chunk^2.0",
+                    "metadata.title^3.0",
                     "metadata.footnotes^0.5",
                 ],
                 "type": "best_fields",
@@ -216,6 +216,106 @@ def evaluate(
     return metrics
 
 
+def _create_arize_experiment(
+    experiment_name: str,
+    arize_dataset_id: str,
+    alias: str,
+) -> None:
+    """Run an Arize experiment with task + evaluators against the dataset.
+
+    Uses ArizeClient.experiments.run() so evaluators register in the Arize UI
+    and the Summary Metrics chart populates automatically.
+    """
+    import certifi
+    os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+    os.environ.setdefault("REQUESTS_CA_BUNDLE", certifi.where())
+
+    from arize import ArizeClient
+    from arize.experiments import EvaluationResult
+    from opensearchpy import OpenSearch
+
+    api_key = os.environ.get("ARIZE_API_KEY", "")
+    if not api_key:
+        print("  Warning: ARIZE_API_KEY not set, skipping experiment", file=sys.stderr)
+        return
+
+    arize_client = ArizeClient(api_key=api_key, request_verify=False)
+
+    os_client = OpenSearch(
+        hosts=[{"host": os.environ["HOST"], "port": 443}],
+        http_auth=(os.environ["USERNAME"], os.environ["PASSWORD"]),
+        use_ssl=True,
+        verify_certs=True,
+    )
+
+    def task(dataset_row: dict[str, Any]) -> dict[str, Any]:
+        question = dataset_row.get("question", "")
+        embedding = _generate_embedding(question)
+        results = _hybrid_search(os_client, alias, question, embedding)
+        sources = [
+            hit["_source"].get("metadata", {}).get("source", "")
+            for hit in results
+        ]
+        return {"sources": sources}
+
+    def recall_at_1_evaluator(
+        output: dict[str, Any], dataset_row: dict[str, Any]
+    ) -> EvaluationResult:
+        relevant_id = dataset_row.get("relevant_passage_id", "")
+        sources = output.get("sources", [])
+        is_hit = relevant_id in sources[:1]
+        return EvaluationResult(
+            score=float(is_hit),
+            label="hit" if is_hit else "miss",
+            explanation=f"relevant: {relevant_id}, top-1: {sources[:1]}",
+        )
+
+    def recall_at_5_evaluator(
+        output: dict[str, Any], dataset_row: dict[str, Any]
+    ) -> EvaluationResult:
+        relevant_id = dataset_row.get("relevant_passage_id", "")
+        sources = output.get("sources", [])
+        is_hit = relevant_id in sources[:5]
+        rank = sources.index(relevant_id) + 1 if is_hit else None
+        return EvaluationResult(
+            score=float(is_hit),
+            label="hit" if is_hit else "miss",
+            explanation=f"relevant: {relevant_id}, rank: {rank}, top-5: {sources[:5]}",
+        )
+
+    def recall_at_10_evaluator(
+        output: dict[str, Any], dataset_row: dict[str, Any]
+    ) -> EvaluationResult:
+        relevant_id = dataset_row.get("relevant_passage_id", "")
+        sources = output.get("sources", [])
+        is_hit = relevant_id in sources[:10]
+        rank = sources.index(relevant_id) + 1 if is_hit else None
+        return EvaluationResult(
+            score=float(is_hit),
+            label="hit" if is_hit else "miss",
+            explanation=f"relevant: {relevant_id}, rank: {rank}, sources: {sources}",
+        )
+
+    print("\nRunning Arize experiment...")
+    try:
+        _experiment, _df = arize_client.experiments.run(
+            name=experiment_name,
+            dataset=arize_dataset_id,
+            task=task,
+            evaluators=[
+                recall_at_1_evaluator,
+                recall_at_5_evaluator,
+                recall_at_10_evaluator,
+            ],
+            dry_run=False,
+        )
+        print(f"  Arize experiment '{experiment_name}' complete")
+    except Exception as e:
+        print(f"  Warning: Arize experiment failed: {e}", file=sys.stderr)
+    finally:
+        os_client.close()
+
+
 def main() -> None:
     """Entry point for the evaluation script."""
     parser = argparse.ArgumentParser(description="Evaluate RAG retrieval quality")
@@ -225,6 +325,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--output", default="eval_results.json", help="Output results file"
+    )
+    parser.add_argument(
+        "--experiment-name", help="Create an Arize experiment with this name"
+    )
+    parser.add_argument(
+        "--arize-dataset-id", help="Arize dataset ID to create experiment against"
     )
     args = parser.parse_args()
 
@@ -246,6 +352,16 @@ def main() -> None:
     print(f"  MRR:          {metrics['mrr']:.3f}")
     print(f"  Total:        {metrics['total_questions']}")
     print(f"\nResults saved to {args.output}")
+
+    # Create Arize experiment if requested
+    if args.experiment_name and args.arize_dataset_id:
+        _create_arize_experiment(
+            args.experiment_name,
+            args.arize_dataset_id,
+            args.alias,
+        )
+    elif args.experiment_name and not args.arize_dataset_id:
+        print("\n  Warning: --experiment-name requires --arize-dataset-id", file=sys.stderr)
 
 
 if __name__ == "__main__":

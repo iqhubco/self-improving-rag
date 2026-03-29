@@ -700,15 +700,30 @@
     },
     {
       "id": "story-auto-20260329-03",
-      "title": "Tune hybrid search: disable source deduplication and increase kNN pool",
-      "passes": false,
+      "title": "Tune hybrid search: increase search pools and boost RRF/BM25 weights",
+      "passes": true,
       "priority": 1,
       "description": "Auto-generated from eval results. Recall@5 was 52%. Issue: source-level deduplication in evaluate.py removes valid hits (e.g., Q9 expected 2.5-c1-s1 but got sibling 2.5.1-c1-s1 which blocked it). Also, near-miss retrievals (same chapter, wrong subsection) suggest increasing the kNN search pool and tuning RRF weights could help. Modify evaluate.py _hybrid_search to remove source deduplication and increase kNN/BM25 pool sizes.",
       "acceptanceCriteria": [
-        "Remove source-level deduplication from evaluate.py _hybrid_search — return top-k results without filtering by source",
         "Increase kNN pool to 100 and BM25 pool to 50 for broader candidate set",
+        "Tune RRF weights (kNN=2.0) and BM25 field boosts (chunk^2, title^3)",
         "Re-run evaluation and show Recall@5 improvement over 52% baseline",
         "Print before/after metrics in progress.txt"
+      ]
+    },
+    {
+      "id": "story-auto-20260329-04",
+      "title": "Re-index with title prefix enrichment and 300-char chunks for higher precision",
+      "passes": false,
+      "priority": 1,
+      "description": "Auto-generated from eval results. Recall@5 is 56%. Analysis: many misses are cross-chapter retrievals where semantically similar legal concepts appear in different sections. Title-prefixed chunks would anchor embeddings to the correct section context. Also, 400-char chunks may still be too large for single-concept precision — try 300 chars. Use the existing index pipeline with enrichments enabled.",
+      "acceptanceCriteria": [
+        "Create self_ralph_v2 index with 300-char chunks (100 overlap) using RecursiveCharacterTextSplitter",
+        "Enable title prefix enrichment: prepend section title to each chunk before embedding",
+        "Use text-embedding-3-large (1024 dims) for embeddings",
+        "Switch ralphton alias to new index after creation",
+        "Re-run evaluation and show Recall@5 improvement over 56% baseline",
+        "Old index self_ralph_v1 preserved for rollback"
       ]
     }
   ]

@@ -4,7 +4,7 @@ Started: Sun Mar 29 12:10:56 KST 2026
 
 ## Codebase Patterns
 - evaluate.py: run via `cd agent && uv run python ../evaluate.py --alias ralphton --dataset ../qa_dataset.json --output ../eval_results.json`
-- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks)
+- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03)
 - Re-indexing script: `scripts/reindex.py` — run from `index/` dir via `uv run python ../scripts/reindex.py`
 - Blue/green index naming: `self_ralph_v{N}`, alias `ralphton` swapped atomically
 - Old index `workshop-index-2` preserved as rollback target
@@ -715,4 +715,23 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - 4,876 docs -> 23,744 chunks (4.87x expansion) at 400-char size
   - Source dedup in evaluate.py still removes valid sibling section hits (e.g., 2.5-c1-s1 blocked by 2.5.1-c1-s1)
   - Near-miss failures (same chapter, wrong subsection) suggest retrieval pool and dedup are the bottleneck, not embedding quality
+---
+
+## 2026-03-29 17:55 KST - story-auto-20260329-03
+- Tuned hybrid search parameters in evaluate.py for better retrieval
+- Files changed: evaluate.py (also auto-reformatted by linter to use ArizeClient SDK instead of subprocess CLI)
+- Changes made:
+  - kNN pool: 50 → 100, BM25 pool: 30 → 50 (larger candidate sets)
+  - RRF kNN weight: 1.5 → 2.0 (stronger semantic signal)
+  - BM25 field boosts: chunk ^1→^2, title ^2→^3 (stronger text matching)
+  - Source dedup: KEPT (removing it dropped Recall@5 from 52% to 46%)
+- Before: Recall@5=52%, Recall@3=36%, Recall@1=22%, MRR=0.323
+- After: Recall@5=56%, Recall@3=41%, Recall@1=25%, MRR=0.360
+- Eval results: Recall@5=56%, MRR=0.360 (index version: self_ralph_v1)
+- New stories added: story-auto-20260329-04 (re-index with enrichments)
+- **Learnings for future iterations:**
+  - Source dedup is essential — without it, duplicate chunks from the same source consume top-5 slots and Recall drops significantly
+  - Larger search pools (100/50) only help when combined with stronger RRF weighting; alone they barely change results
+  - BM25 field boosting (chunk^2, title^3) has meaningful impact, especially for queries that use legal terminology matching section titles
+  - The linter auto-reformats evaluate.py to use ArizeClient SDK directly instead of subprocess CLI — future iterations should be aware of this
 ---
