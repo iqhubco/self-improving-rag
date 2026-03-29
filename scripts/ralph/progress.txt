@@ -56,6 +56,8 @@ Started: Sun Mar 29 12:10:56 KST 2026
 - Experiment model has `dataset_id` column — set during creation via `upload_qa_dataset()` in `evaluation/dataset.py`
 - Improvement module: `orchestrator/src/orchestrator/improvement/` — `diagnoser.py` classifies failure modes via Claude Sonnet (Anthropic Messages API)
 - Anthropic API via `urllib.request`: POST to `https://api.anthropic.com/v1/messages`, `x-api-key` header, response in `data["content"][0]["text"]`
+- Prescriber: `prescribe(diagnosis, index_config, agent_config, history)` in `orchestrator/src/orchestrator/improvement/prescriber.py` — returns `ImprovementPlan` with max 3 `ConfigChange` objects
+- `apply_improvements(index_config, agent_config, plan)` returns `(new_index_dict, new_agent_dict)` — caller must `from_dict()` to get typed configs
 ---
 
 ## 2026-03-29 - US-001
@@ -518,4 +520,23 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Claude doesn't have native JSON mode — strip markdown code fences from response before parsing
   - `urllib.request` pattern works for both OpenAI and Anthropic APIs — keeps orchestrator dependency-light
   - Improvement module lives at `orchestrator/src/orchestrator/improvement/` — parallel to `evaluation/`
+---
+
+## 2026-03-29 - US-029
+- Implemented improvement prescriber in `orchestrator/src/orchestrator/improvement/prescriber.py`
+- `ConfigChange` dataclass with target, parameter, old_value, new_value, rationale + to_dict/from_dict
+- `ImprovementPlan` dataclass with list of ConfigChange (max 3) + summary + to_dict/from_dict
+- `prescribe(diagnosis, current_index_config, current_agent_config, history)` sends structured prompt to Claude Sonnet
+- `apply_improvements(index_config, agent_config, plan)` applies changes to produce new config dicts
+- `_find_beneficial_changes(history)` scans iteration history to identify (target, parameter) pairs that showed metric gains — prevents rollback
+- Enforces max 3 changes per iteration, validates old_value against current config
+- Prompt includes full valid parameter reference and diagnosis-to-action mapping table
+- Graceful fallback: returns empty plan if LLM call fails
+- Files created: `orchestrator/src/orchestrator/improvement/prescriber.py`
+- **Learnings for future iterations:**
+  - `_call_claude` helper is duplicated between diagnoser.py and prescriber.py — could be extracted to shared util, but keeping modules self-contained for now
+  - `_find_beneficial_changes` compares consecutive iterations' metrics to identify which changes helped — uses sorted history by iteration_number
+  - Hallucination rate is inverted (lower is better) — special-cased in beneficial change detection
+  - `apply_improvements` returns plain dicts, not config dataclass instances — caller should use `from_dict()` to reconstruct typed configs
+  - Prescriber reuses same Anthropic API pattern as diagnoser: urllib.request + JSON response + code fence stripping
 ---
