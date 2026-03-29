@@ -636,7 +636,7 @@
         "Document in CLAUDE.md how to run the smoke test"
       ],
       "priority": 37,
-      "passes": false,
+      "passes": true,
       "notes": "This validates that indexing, evaluation, and metric collection all work end-to-end. Use max_iterations=1 to keep it fast — we just need to verify the pipeline completes without errors. The script should use the orchestrator's .env for config."
     },
     {

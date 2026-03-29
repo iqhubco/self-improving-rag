@@ -630,3 +630,21 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - The path dependencies were already configured in prior stories (US-034) — this story was mostly cleanup of the last remaining sys.path hack
   - `# type: ignore[import-not-found]` on cross-package imports is expected since mypy can't resolve editable path deps
 ---
+
+## 2026-03-29 - US-037
+- Created `scripts/smoke_test.py` — end-to-end smoke test for the orchestrator pipeline
+- Script starts orchestrator on a random free port via `uv run uvicorn` subprocess
+- Creates experiment with legal-rag-bench corpus and QA CSV via multipart POST to /experiments
+- Polls GET /experiments/{id} every 15s until completed/error/stopped (10 min timeout)
+- Prints final status, iteration count, and all 6 metric values
+- Supports `--iterations` flag (default 1) for multi-iteration testing
+- Saves full experiment response to `scripts/smoke_test_results.json`
+- Added smoke test documentation to root CLAUDE.md
+- Files created: `scripts/smoke_test.py`
+- Files changed: `CLAUDE.md`
+- **Learnings for future iterations:**
+  - No root pyproject.toml exists — scripts use stdlib only and invoke orchestrator via `uv run` subprocess in orchestrator/ dir
+  - Orchestrator loads its own `.env` and `agent/.env` on startup via dotenv — no need to set env vars externally
+  - Multipart form-data with urllib requires manual boundary construction — no requests/httpx available in stdlib
+  - `find_free_port()` with socket bind-to-0 avoids port collisions in concurrent test runs
+---
