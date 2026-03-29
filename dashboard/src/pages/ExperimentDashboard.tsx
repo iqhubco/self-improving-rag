@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { mockExperiment } from '../mockData';
 import type { ExperimentStatus } from '../mockData';
+import MetricsTab from '../components/MetricsTab';
 
 const statusColors: Record<ExperimentStatus, string> = {
   Indexing: 'bg-blue-100 text-blue-800',
@@ -74,7 +75,7 @@ export default function ExperimentDashboard() {
       {/* Tab Content */}
       <div className="p-6">
         {activeTab === 'Metrics' && (
-          <div className="text-gray-500">Metrics tab content (coming soon)</div>
+          <MetricsTab iterations={experiment.iterations} />
         )}
         {activeTab === 'Iterations' && (
           <div className="text-gray-500">
