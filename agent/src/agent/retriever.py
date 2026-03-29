@@ -8,6 +8,7 @@ multi-query variant generation, HyDE BM25, and source deduplication.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 from typing import Any
@@ -351,6 +352,120 @@ def _dedup_by_source(
     return [hit for _, hit in best_per_source[:limit]]
 
 
+def _extract_section_prefix(source: str) -> str:
+    """Extract the section prefix from a source ID.
+
+    Source IDs follow the pattern '{section}-c{N}-s{M}' (e.g., '5.7.1-c3-s1').
+    Returns the section part before the first '-c'.
+
+    Args:
+        source: Source ID string.
+
+    Returns:
+        Section prefix string.
+    """
+    idx = source.find("-c")
+    if idx == -1:
+        return source
+    return source[:idx]
+
+
+async def _expand_passage_window(
+    client: Any,
+    alias: str,
+    hyde_embedding: list[float],
+    deduped: list[dict[str, Any]],
+    src_excludes: list[str],
+) -> list[dict[str, Any]]:
+    """Expand deduped results by fetching sibling passages from the same section.
+
+    For each section represented in the deduped results, runs a kNN query
+    (using the HyDE embedding) filtered to that section prefix. This brings
+    in relevant passages from the same section that weren't in the original
+    search results, addressing near-miss failures where the right section
+    is retrieved but the wrong passage is kept.
+
+    Args:
+        client: AsyncOpenSearch client.
+        alias: OpenSearch index alias to query.
+        hyde_embedding: HyDE passage embedding for scoring siblings.
+        deduped: Deduplicated hits from the initial retrieval.
+        src_excludes: Fields to exclude from _source.
+
+    Returns:
+        Expanded and re-deduplicated list of hits (max 20).
+    """
+    # Collect existing sources and their section prefixes.
+    existing_sources: set[str] = set()
+    section_best_rank: dict[str, int] = {}  # section -> best rank in deduped
+
+    for rank, hit in enumerate(deduped):
+        source: str = hit["_source"].get("metadata", {}).get("source", "")
+        existing_sources.add(source)
+        prefix = _extract_section_prefix(source)
+        if prefix not in section_best_rank:
+            section_best_rank[prefix] = rank
+
+    # Query for sibling passages in each section using HyDE kNN.
+    unique_sections = list(section_best_rank.keys())
+    if not unique_sections:
+        return deduped
+
+    # Build msearch body — one kNN query per section with prefix filter.
+    msearch_body: list[str] = []
+    for section in unique_sections:
+        msearch_body.append(f'{{"index": "{alias}"}}')
+        query_body = {
+            "size": 5,
+            "_source": {"excludes": src_excludes},
+            "query": {
+                "bool": {
+                    "must": [
+                        {"knn": {"embedding": {"vector": hyde_embedding, "k": 5}}},
+                    ],
+                    "filter": [
+                        {"prefix": {"metadata.source": f"{section}-"}},
+                    ],
+                },
+            },
+        }
+        msearch_body.append(json.dumps(query_body))
+
+    msearch_str = "\n".join(msearch_body) + "\n"
+    msearch_resp: dict[str, Any] = await client.msearch(body=msearch_str)
+
+    # Merge sibling passages that aren't already in the deduped set.
+    new_hits: list[tuple[float, dict[str, Any]]] = []
+    for i, resp in enumerate(msearch_resp.get("responses", [])):
+        if resp.get("error"):
+            continue
+        for hit in resp.get("hits", {}).get("hits", []):
+            source = hit["_source"].get("metadata", {}).get("source", "")
+            if source not in existing_sources:
+                existing_sources.add(source)
+                knn_score = float(hit.get("_score", 0.0))
+                new_hits.append((knn_score, hit))
+
+    if not new_hits:
+        return deduped
+
+    # Sort new hits by kNN score (descending) and take top candidates.
+    new_hits.sort(key=lambda x: -x[0])
+
+    # Replace weakest deduped results with higher-scoring siblings.
+    # Keep pool at exactly the same size to avoid diluting the reranker.
+    if len(deduped) <= len(new_hits):
+        # More siblings than slots — just replace tail with best siblings.
+        keep = max(len(deduped) - len(new_hits), len(deduped) // 2)
+        return deduped[:keep] + [hit for _, hit in new_hits[: len(deduped) - keep]]
+
+    # Fewer siblings — replace the last N deduped with siblings.
+    n_replace = min(len(new_hits), len(deduped) // 3)  # Replace at most 1/3.
+    if n_replace == 0:
+        return deduped
+    return deduped[:-n_replace] + [hit for _, hit in new_hits[:n_replace]]
+
+
 async def default_retrieve(state: Any) -> dict[str, Any]:
     """Retrieve documents using hybrid BM25+kNN with HyDE and multi-query.
 
@@ -501,7 +616,13 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
             fused, limit=20, knn_scores=hyde_knn_scores,
         )
 
-        # Step 5: LLM rerank with legal-specific prompt.
+        # Step 5: Passage window expansion — fetch sibling passages from
+        # the same section that weren't in the original search results.
+        deduped = await _expand_passage_window(
+            client, alias, hyde_embedding, deduped, src_excludes,
+        )
+
+        # Step 6: LLM rerank with legal-specific prompt.
         async with aiohttp.ClientSession() as rerank_session:
             reranked = await _llm_rerank(rerank_session, query, deduped, top_k=10)
 
