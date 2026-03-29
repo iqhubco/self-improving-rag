@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <title>Self-Improving RAG</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 720px;
+      height: 405px;
+      overflow: hidden;
+      font-family: 'Manrope', sans-serif;
+      background:
+        radial-gradient(circle at top right, rgba(37, 99, 235, 0.18), transparent 28%),
+        linear-gradient(135deg, #f7f3eb 0%, #efe6d8 100%);
+      color: #111827;
+    }
+    .slide {
+      width: 100%;
+      height: 100%;
+      padding: 28px 32px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .topbar, .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .topbar p, .footer p {
+      font-size: 11px;
+      color: #6b7280;
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 24px;
+      align-items: center;
+      flex: 1;
+    }
+    .eyebrow {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(17, 24, 39, 0.14);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #374151;
+    }
+    h1 {
+      margin-top: 14px;
+      font-size: 32px;
+      line-height: 1.24;
+      letter-spacing: -0.05em;
+      font-weight: 800;
+      max-width: 300px;
+      padding-bottom: 4px;
+    }
+    .subtitle {
+      margin-top: 14px;
+      max-width: 360px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #4b5563;
+    }
+    .panel {
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      padding: 20px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.08);
+    }
+    .panel h2 {
+      margin-bottom: 14px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #9ca3af;
+    }
+    .meta {
+      display: grid;
+      gap: 12px;
+    }
+    .meta p:first-child {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #9ca3af;
+    }
+    .meta p:last-child {
+      margin-top: 3px;
+      font-size: 14px;
+      line-height: 1.35;
+      color: #111827;
+      font-weight: 700;
+    }
+    .footer {
+      padding-top: 10px;
+      border-top: 1px solid rgba(17, 24, 39, 0.1);
+    }
+  </style>
+</head>
+<body>
+  <main class="slide">
+    <div class="topbar">
+      <p>SELF_RALPH</p>
+      <p>Ralphthon Seoul Mid-Presentation</p>
+    </div>
+
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Enterprise RAG Reliability</p>
+        <h1>Self-Improving RAG</h1>
+        <p class="subtitle">
+          A system that diagnoses weak RAG pipelines, applies code-level improvements,
+          and re-evaluates until answer quality improves.
+        </p>
+      </div>
+
+      <aside class="panel">
+        <h2>Project Snapshot</h2>
+        <div class="meta">
+          <div>
+            <p>Builder</p>
+            <p>Sean Lee</p>
+          </div>
+          <div>
+            <p>Team</p>
+            <p>SELF_RALPH</p>
+          </div>
+          <div>
+            <p>GitHub</p>
+            <p>github.com/iqhubco/self-improving-rag</p>
+          </div>
+          <div>
+            <p>Status</p>
+            <p>Almost ready for demo</p>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <div class="footer">
+      <p>Project: self-improving-rag</p>
+      <p>01</p>
+    </div>
+  </main>
+</body>
+</html>
