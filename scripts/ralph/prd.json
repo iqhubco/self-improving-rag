@@ -879,7 +879,7 @@
     {
       "id": "story-auto-20260330-06",
       "title": "Passage window expansion with context overlap",
-      "passes": false,
+      "passes": true,
       "priority": 1,
       "description": "Auto-generated from experiment ralph-story-auto-20260330-05-v4. Recall@5 is 71%. Near-miss failures suggest the relevant content may span chunk boundaries. After dedup selects the best passage per source, expand each result to include adjacent chunks from the same source, then re-embed and re-score to find the true best passage. This addresses the 400-char chunk splitting artifacts without changing chunk size.",
       "acceptanceCriteria": [

@@ -7,7 +7,7 @@ Started: Sun Mar 29 12:10:56 KST 2026
 - Arize dataset ID: RGF0YXNldDozMzcyODU6WXM3cA== (legal-rag-qa-dataset, 100 examples)
 - ArizeClient setup: `request_verify=False`, set SSL_CERT_FILE and REQUESTS_CA_BUNDLE via certifi before importing
 - Analyze failures: `ax experiments export <ID> --stdout` (set SSL_CERT_FILE for ax CLI too)
-- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03), 56% confirmed after enrichment experiments (story-auto-20260329-04), 58% after HyDE multi-signal search (story-auto-20260329-05), 59% after cross-encoder reranking (story-auto-20260329-06), 63% after multi-query retrieval (story-auto-20260329-07), 65% after 3072-dim re-index + HyDE BM25 (story-auto-20260329-11), 66% after contextual embedding (story-auto-20260330-02), 68% after HyDE smart dedup (story-auto-20260330-03), 70% after LLM reranking (story-auto-20260330-04), 71% after improved reranker prompt (story-auto-20260330-05)
+- Recall@5 baseline: 39% (as of story-eval-00), 52% after re-index (self_ralph_v1, 400-char chunks), 56% after search tuning (story-auto-20260329-03), 56% confirmed after enrichment experiments (story-auto-20260329-04), 58% after HyDE multi-signal search (story-auto-20260329-05), 59% after cross-encoder reranking (story-auto-20260329-06), 63% after multi-query retrieval (story-auto-20260329-07), 65% after 3072-dim re-index + HyDE BM25 (story-auto-20260329-11), 66% after contextual embedding (story-auto-20260330-02), 68% after HyDE smart dedup (story-auto-20260330-03), 70% after LLM reranking (story-auto-20260330-04), 71% after improved reranker prompt (story-auto-20260330-05), 72% after passage window expansion (story-auto-20260330-06)
 - Current active index: self_ralph_v11 (3072-dim embeddings, 400-char chunks, 100 overlap, contextual embedding with title). Retriever uses 3072 dims.
 - Contextual embedding: embed "title\n\nchunk" but store only raw chunk text. Gives kNN section context without polluting BM25. +1pp R@5, +6pp R@1.
 - Heading-based chunking HURTS recall (57% vs 65%) — variable section sizes lose the well-tuned 400-char sweet spot
@@ -29,6 +29,7 @@ Started: Sun Mar 29 12:10:56 KST 2026
 - Failure analysis: 28/50 failures are near-misses (right section, wrong passage) — this is a ranking problem, not indexing
 - HyDE (hypothetical document embedding): generates passage-like text, embeds it, uses as additional kNN signal — complementary to direct query embedding
 - Multi-query variant weight: 0.5 per variant in RRF is optimal. Higher weights (1.5) hurt recall by overwhelming primary signals. Variants are complementary, not primary.
+- Section-level sibling expansion: after dedup, msearch for sibling passages in same section via HyDE kNN + prefix filter. Replace weakest candidates (not expand pool). +1pp R@5, +3pp R@1. Pool expansion dilutes reranker.
 - RRF tuning doesn't help: k=30 (from 60) slightly hurts, BM25 weight boosting strongly hurts, dedup relaxation hurts. The original RRF settings are well-tuned.
 - Larger chunks (800-char) hurt recall — dilute the signal. 400-char chunks remain optimal.
 - Re-indexing script: `scripts/reindex.py` — run from `index/` dir via `uv run python ../scripts/reindex.py`
@@ -985,4 +986,18 @@ Started: Sun Mar 29 12:10:56 KST 2026
   - Reranker prompt quality matters more than candidate pool size
   - The 75/25 RRF/LLM blend is the new sweet spot with the improved prompt
   - Diminishing returns on retrieval tuning — 71% R@5 may be near the ceiling without index changes
+---
+
+## 2026-03-30 06:30 KST - story-auto-20260330-06
+- Implemented passage window expansion in retriever.py
+- After dedup selects best passage per source, fetches sibling passages from same section via msearch with HyDE kNN embedding filtered by section prefix
+- Three variants tested: (v1) expand pool beyond 20 — no-op due to dedup already at 20, (v2) expand pool to 30 — flat at 71%, (v3) replace weakest candidates — 72%
+- Files changed: agent/src/agent/retriever.py (added _extract_section_prefix, _expand_passage_window functions)
+- Arize experiment: ralph-story-auto-20260330-06-v3, Recall@5=72%, Recall@1=38%, Recall@10=78%
+- New stories added: none (improvement marginal but real)
+- **Learnings for future iterations:**
+  - Section-level sibling expansion via msearch + kNN filter works but gives marginal improvement (+1pp R@5)
+  - Replacement strategy (swap weakest candidates) is better than pool expansion (reranker candidate pool dilution)
+  - R@1 improved +3pp from 35% to 38%, suggesting better passage-level selection within sections
+  - The 71-72% R@5 plateau is hard to break with retrieval-side changes alone
 ---
