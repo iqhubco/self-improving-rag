@@ -16,7 +16,7 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
+      "passes": true,
       "notes": "Vite + React SPA, NOT Next.js. Use React Router for routing."
     },
     {
@@ -34,7 +34,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "notes": "Accepts CSV and PDF. Use mock submit handler that logs form data to console. No API calls yet."
     },
     {
@@ -51,7 +51,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 3,
-      "passes": false,
+      "passes": true,
       "notes": "Create a mock data file (mockData.ts) with realistic experiment fixtures."
     },
     {
@@ -67,7 +67,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 4,
-      "passes": false,
+      "passes": true,
       "notes": "Hallucination uses red (lower is better). Recall uses blue. Faithfulness uses green. Answer Relevance uses yellow. Context Relevance uses orange. Recall@1 uses purple."
     },
     {
@@ -85,7 +85,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 5,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -102,7 +102,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 6,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -119,7 +119,7 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 7,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -137,7 +137,7 @@
         "Typecheck passes"
       ],
       "priority": 8,
-      "passes": false,
+      "passes": true,
       "notes": "Use plain fetch, no axios. Keep mock data as fallback for development."
     },
     {
@@ -152,7 +152,7 @@
         "Typecheck passes"
       ],
       "priority": 9,
-      "passes": false,
+      "passes": true,
       "notes": "Use uuid4 for IDs. SQLite database at orchestrator/data/experiments.db."
     },
     {
@@ -172,7 +172,7 @@
         "Typecheck passes"
       ],
       "priority": 10,
-      "passes": false,
+      "passes": true,
       "notes": "Do NOT start the background loop yet. Just persist the experiment."
     },
     {
@@ -187,7 +187,7 @@
         "Typecheck passes"
       ],
       "priority": 11,
-      "passes": false,
+      "passes": true,
       "notes": "Pydantic response schemas in schemas.py."
     },
     {
@@ -201,7 +201,7 @@
         "Typecheck passes"
       ],
       "priority": 12,
-      "passes": false,
+      "passes": true,
       "notes": "Use an asyncio.Event or similar cancellation mechanism for the background task."
     },
     {
@@ -215,7 +215,7 @@
         "Typecheck passes"
       ],
       "priority": 13,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -232,7 +232,7 @@
         "Typecheck passes"
       ],
       "priority": 14,
-      "passes": false,
+      "passes": true,
       "notes": "Store parsed output to data/{experiment_id}/parsed/ as JSON for reuse across iterations."
     },
     {
@@ -251,7 +251,7 @@
         "Tests pass"
       ],
       "priority": 15,
-      "passes": false,
+      "passes": true,
       "notes": "Can use LangChain text splitters under the hood."
     },
     {
@@ -269,7 +269,7 @@
         "Typecheck passes"
       ],
       "priority": 16,
-      "passes": false,
+      "passes": true,
       "notes": "Use OpenAI GPT-4o-mini for enrichment LLM calls to keep costs low."
     },
     {
@@ -286,7 +286,7 @@
         "Typecheck passes"
       ],
       "priority": 17,
-      "passes": false,
+      "passes": true,
       "notes": "Cohere support can be added later. Start with OpenAI models only."
     },
     {
@@ -303,7 +303,7 @@
         "Typecheck passes"
       ],
       "priority": 18,
-      "passes": false,
+      "passes": true,
       "notes": "Index name format: {experiment_id}_iter_{n}. Alias name format: {experiment_id}_active. The agent always queries the alias, never the index directly."
     },
     {
@@ -318,7 +318,7 @@
         "Typecheck passes"
       ],
       "priority": 19,
-      "passes": false,
+      "passes": true,
       "notes": "This is the pure function the orchestrator calls per iteration."
     },
     {
@@ -333,7 +333,7 @@
         "Typecheck passes"
       ],
       "priority": 20,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -350,7 +350,7 @@
         "Typecheck passes"
       ],
       "priority": 21,
-      "passes": false,
+      "passes": true,
       "notes": "Replaces the existing hardcoded OpenSearchRetriever. Uses alias_name (e.g. {experiment_id}_active) not raw index name."
     },
     {
@@ -367,7 +367,7 @@
         "Typecheck passes"
       ],
       "priority": 22,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -385,7 +385,7 @@
         "Typecheck passes"
       ],
       "priority": 23,
-      "passes": false,
+      "passes": true,
       "notes": "Use sentence-transformers for cross-encoder reranking."
     },
     {
@@ -402,7 +402,7 @@
         "Typecheck passes"
       ],
       "priority": 24,
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
@@ -421,7 +421,7 @@
         "Tests pass"
       ],
       "priority": 25,
-      "passes": false,
+      "passes": true,
       "notes": "Critical: must not break the existing ui/ chat interface. Default graph should behave like current agent."
     },
     {
@@ -440,7 +440,7 @@
         "Typecheck passes"
       ],
       "priority": 26,
-      "passes": false,
+      "passes": true,
       "notes": "Reference implementation: /Users/sean/projects/notebooks/lgu/legal-rag-bench.ipynb. Use Arize Python SDK v8 (ArizeClient). Experiment names must be unique — use {experiment_name}_iter_{n} as incrementing postfix. Dataset rows have 'question', 'answer', 'relevant_passage_id' columns directly."
     },
     {
