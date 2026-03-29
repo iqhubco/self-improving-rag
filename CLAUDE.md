@@ -77,6 +77,22 @@ Required: `LANGCHAIN_API_KEY`, `LANGGRAPH_API_URL`, `NEXT_PUBLIC_LANGGRAPH_ASSIS
 - ESLint via next lint
 - Prettier with tailwindcss plugin
 
+## Smoke Test
+
+Run the end-to-end smoke test to verify the full orchestrator pipeline (indexing, evaluation, improvement loop):
+
+```bash
+# Single iteration (quick validation)
+python scripts/smoke_test.py
+
+# Multiple iterations (validates improvement loop)
+python scripts/smoke_test.py --iterations 3
+```
+
+The script starts the orchestrator on a random port, creates an experiment with the legal-rag-bench corpus and QA data from `index/`, polls until completion (10 min timeout), and prints final metrics. Results are saved to `scripts/smoke_test_results.json`.
+
+Requires: orchestrator dependencies installed (`cd orchestrator && uv sync`), plus all env vars in `orchestrator/.env` and `agent/.env`.
+
 ## Ralph Autonomous Agent
 
 The `scripts/ralph/` workflow drives PRD-based iterative development: reads a `prd.json`, picks the highest-priority failing user story, implements it, runs quality checks, commits, and updates progress. See `scripts/ralph/CLAUDE.md` for the full protocol.
