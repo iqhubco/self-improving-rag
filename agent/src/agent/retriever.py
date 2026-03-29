@@ -184,6 +184,99 @@ def _multi_rrf_fuse(
     return [hit_map[doc_id] for doc_id in sorted_ids]
 
 
+async def _llm_rerank(
+    session: aiohttp.ClientSession,
+    query: str,
+    hits: list[dict[str, Any]],
+    top_k: int = 10,
+) -> list[dict[str, Any]]:
+    """Rerank passages using GPT-4o-mini with a legal-domain-specific prompt.
+
+    Scores each passage independently on a 0-10 scale for relevance to the
+    legal question, then returns the top_k passages sorted by score.
+
+    Args:
+        session: Active aiohttp session.
+        query: User's legal question.
+        hits: Deduplicated OpenSearch hits to rerank.
+        top_k: Number of top results to return.
+
+    Returns:
+        Reranked list of hits, limited to top_k.
+    """
+    if len(hits) <= 1:
+        return hits[:top_k]
+
+    # Build batch prompt — score all passages in one call for efficiency.
+    passage_texts: list[str] = []
+    for i, hit in enumerate(hits):
+        chunk = hit["_source"].get("chunk", "")
+        title = hit["_source"].get("metadata", {}).get("title", "")
+        label = f"[{i}] Title: {title}\nPassage: {chunk}" if title else f"[{i}] {chunk}"
+        passage_texts.append(label)
+
+    passages_block = "\n---\n".join(passage_texts)
+
+    data = await _openai_post(
+        session,
+        "/v1/chat/completions",
+        {
+            "model": "gpt-4o-mini",
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a legal information retrieval expert specializing in "
+                        "Victorian (Australian) law and judicial bench books. "
+                        "Given a legal question and numbered passages from a bench book, "
+                        "score each passage's relevance from 0 to 10.\n\n"
+                        "Scoring criteria:\n"
+                        "- 10: Passage directly addresses the specific legal question\n"
+                        "- 7-9: Passage covers the legal topic and contains useful guidance\n"
+                        "- 4-6: Passage is related but doesn't directly answer the question\n"
+                        "- 1-3: Passage is from a related area of law but not relevant\n"
+                        "- 0: Passage is completely unrelated\n\n"
+                        "Focus on whether the passage provides the specific legal guidance, "
+                        "procedure, or principle the question asks about. A passage from "
+                        "the correct section of the bench book that addresses a different "
+                        "sub-topic should score lower than one that directly answers.\n\n"
+                        "Respond ONLY with scores in the format: 0:7,1:3,2:9,... "
+                        "(passage_index:score pairs, comma-separated, no spaces)"
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": f"Question: {query}\n\nPassages:\n{passages_block}",
+                },
+            ],
+            "temperature": 0.0,
+            "max_tokens": 200,
+        },
+    )
+
+    scores_text: str = data["choices"][0]["message"]["content"] or ""
+
+    # Parse scores — gracefully handle malformed output.
+    scores: dict[int, float] = {}
+    for pair in scores_text.strip().split(","):
+        pair = pair.strip()
+        if ":" not in pair:
+            continue
+        try:
+            idx_str, score_str = pair.split(":", 1)
+            scores[int(idx_str.strip())] = float(score_str.strip())
+        except (ValueError, IndexError):
+            continue
+
+    # Sort hits by LLM score descending, fallback to original order.
+    scored_hits = [
+        (scores.get(i, 5.0), i, hit) for i, hit in enumerate(hits)
+    ]
+    scored_hits.sort(key=lambda x: (-x[0], x[1]))
+
+    return [hit for _, _, hit in scored_hits[:top_k]]
+
+
 def _dedup_by_source(
     fused: list[dict[str, Any]],
     limit: int = 10,
@@ -394,12 +487,16 @@ async def default_retrieve(state: Any) -> dict[str, Any]:
 
         # Step 4: Deduplicate by source (smart selection via HyDE score).
         deduped = _dedup_by_source(
-            fused, limit=10, knn_scores=hyde_knn_scores,
+            fused, limit=20, knn_scores=hyde_knn_scores,
         )
+
+        # Step 5: LLM rerank with legal-specific prompt.
+        async with aiohttp.ClientSession() as rerank_session:
+            reranked = await _llm_rerank(rerank_session, query, deduped, top_k=10)
 
         # Convert to LangChain Documents.
         docs: list[Document] = []
-        for hit in deduped:
+        for hit in reranked:
             docs.append(
                 Document(
                     page_content=hit["_source"].get("chunk", ""),
