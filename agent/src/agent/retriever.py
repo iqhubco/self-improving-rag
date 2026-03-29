@@ -268,10 +268,16 @@ async def _llm_rerank(
         except (ValueError, IndexError):
             continue
 
-    # Sort hits by LLM score descending, fallback to original order.
-    scored_hits = [
-        (scores.get(i, 5.0), i, hit) for i, hit in enumerate(hits)
-    ]
+    # Blend LLM score with original RRF rank position.
+    # RRF rank is primary signal; LLM score is secondary tiebreaker.
+    # Normalize: rank_score = 1/(rank+1), llm_score = score/10.
+    # Blend: 0.8 * rank_score + 0.2 * llm_score.
+    scored_hits: list[tuple[float, int, dict[str, Any]]] = []
+    for i, hit in enumerate(hits):
+        rank_score = 1.0 / (i + 1)
+        llm_score = scores.get(i, 5.0) / 10.0
+        blended = 0.8 * rank_score + 0.2 * llm_score
+        scored_hits.append((blended, i, hit))
     scored_hits.sort(key=lambda x: (-x[0], x[1]))
 
     return [hit for _, _, hit in scored_hits[:top_k]]
